@@ -1,0 +1,86 @@
+{
+  "name": "app-iglesia",
+  "private": true,
+  "version": "1.0.0",
+  "main": "main.js",
+  "scripts": {
+    "start": "vite build && electron .",
+    "abrir": "electron .",
+    "dev": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && node dev.js\"",
+    "build": "vite build",
+    "lint": "eslint .",
+    "instalador": "vite build && electron-builder --win --publish never && node empaquetar.js",
+    "version:nueva": "npm version patch -m \"Versión %s\" && git push --follow-tags && npm run instalador"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.8.0",
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.4",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.0",
+    "concurrently": "^9.2.1",
+    "electron": "^41.0.2",
+    "electron-builder": "^26.8.1",
+    "eslint": "^9.39.4",
+    "eslint-plugin-react-hooks": "^7.0.1",
+    "eslint-plugin-react-refresh": "^0.5.2",
+    "globals": "^17.4.0",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "vite": "^8.0.0",
+    "wait-on": "^8.0.5"
+  },
+  "description": "Biblia e himnario para proyectar en la iglesia",
+  "author": "DannLeveling",
+  "repository": "github:DannLeveling/biblia-himnario",
+  "build": {
+    "appId": "pe.dannleveling.bibliahimnario",
+    "productName": "Biblia e Himnario",
+    "directories": {
+      "output": "instalador",
+      "buildResources": "recursos"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "datos.js",
+      "actualizar.js",
+      "dist/**",
+      "package.json",
+      "!**/node_modules/better-sqlite3/{deps,src,build/Release/obj}/**",
+      "!**/*.{map,md,ts,pdb}"
+    ],
+    "electronLanguages": [
+      "es",
+      "en-US"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "recursos/icono.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Instalar-Biblia-e-Himnario-${version}.${ext}",
+      "shortcutName": "Biblia e Himnario",
+      "include": "recursos/instalador.nsh",
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "DannLeveling",
+      "repo": "biblia-himnario",
+      "releaseType": "release"
+    }
+  }
+}

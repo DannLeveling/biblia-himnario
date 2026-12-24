@@ -1,0 +1,41 @@
+.escena-marco {
+  height: 100%;
+  container-type: size;
+  background: #000 center / cover no-repeat;
+  color: #fff;
+  font-family: 'Segoe UI Variable Display', 'Segoe UI', sans-serif;
+  overflow: hidden;
+}
+
+.escena {
+  height: 100%;
+  padding: 6cqh 6cqw 4cqh;
+  display: flex;
+  flex-direction: column;
+  gap: 3cqh;
+  text-shadow: 0 .04em .35em rgb(0 0 0 / .85);
+  animation: aparecer .28s ease-out;
+}
+
+.caja { flex: 1; min-height: 0; display: grid; place-items: center; }
+
+.texto {
+  max-width: 100%;
+  font-weight: 600;
+  line-height: 1.36;
+  text-align: center;
+  white-space: pre-line;
+  text-wrap: balance;
+}
+
+[data-alinear='left'] .caja { justify-items: start; }
+[data-alinear='left'] .texto { text-align: left; text-wrap: pretty; }
+.escena[data-alinear='left'] footer { text-align: left; }
+
+.texto sup { font-size: .5em; color: #e6c27a; margin-right: .25em; }
+
+.escena footer { text-align: center; font-size: 4.4cqh; font-weight: 600; color: #e6c27a; }
+.escena footer small { display: inline; margin-left: .8em; font-size: .7em; font-weight: 400; color: #ddd; }
+
+@keyframes aparecer { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .escena { animation: none; } }
