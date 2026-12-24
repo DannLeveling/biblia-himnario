@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Cartel from './Cartel.jsx'
 import Versiculos from './Versiculos.jsx'
 import './proyector.css'
 
@@ -53,7 +54,7 @@ export default function Proyector() {
   return (
     <main className="proyector" onClick={alPulsar}>
       {/* Cambiar solo el aspecto no repite la transición */}
-      <Versiculos key={e.resumen} e={e} />
+      {e.tipo === 'versiculos' ? <Versiculos key={e.resumen} e={e} /> : <Cartel key={e.clave} e={e} />}
     </main>
   )
 }

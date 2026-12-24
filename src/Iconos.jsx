@@ -19,6 +19,11 @@ const TRAZOS = {
   subir: 'M18 15l-6-6-6 6',
   bajar: 'M6 9l6 6 6-6',
   bajada: 'M12 3v12M7 10l5 5 5-5M5 21h14',
+  estrella: 'M12 2.8l2.8 5.8 6.4.9-4.6 4.5 1.1 6.3-5.7-3-5.7 3 1.1-6.3L2.8 9.5l6.4-.9z',
+  desvanecer: 'M4 5v14M8 8v8M12 10v4M16 11.3v1.4M20 12h.01',
+  opciones: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h9M17 18h3M15 4v4M9 10v4M15 16v4',
+  abrir: 'M4 20h15l3-9H7zM4 20V5a1 1 0 0 1 1-1h5l2 3h7a1 1 0 0 1 1 1v3',
+  enviar: 'M12 15V3M7 8l5-5 5 5M5 13v7h14v-7',
   centrado: 'M4 6h16M7 12h10M5 18h14',
   reloj: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0zM12 6v6l4 2',
   volumen: 'M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14',
@@ -32,6 +37,7 @@ const TRAZOS = {
 }
 const RELLENOS = {
   reproducir: 'M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z',
+  estrellaLlena: 'M12 1.8l3.1 6.4 7 1-5.1 4.9 1.2 7L12 17.8l-6.2 3.3 1.2-7L1.9 9.2l7-1z',
   pausa: 'M7 4h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM14 4h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z'
 }
 

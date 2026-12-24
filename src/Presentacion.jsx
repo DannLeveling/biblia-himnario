@@ -6,8 +6,10 @@ import Transporte from './Transporte.jsx'
 import { MODOS, crearLaminas, escenaDe, urlLamina } from './laminas.js'
 import { itemHimno } from './culto.js'
 import { abrirProyector, mostrar, usePantalla } from './pantalla.js'
+import { cancelarDesvanecer, desvanecer } from './sonido.js'
+import { haceCuanto } from './util.js'
 
-export default function Presentacion({ himno, activa, manejadorRef, alGuardar, presentarYa, modoInicial, alCambiarModo }) {
+export default function Presentacion({ himno, activa, manejadorRef, alGuardar, presentarYa, modoInicial, alCambiarModo, favorito, cantado, alMarcar }) {
   const pistas = useMemo(() => new Map(himno.pistas.map(p => [p.tipo, p])), [himno.pistas])
   const [modo, setModo] = useState(() => {
     const previo = modoInicial ?? localStorage.getItem('modo') ?? 'cantado'
@@ -19,7 +21,8 @@ export default function Presentacion({ himno, activa, manejadorRef, alGuardar, p
   const [error, setError] = useState(false)
   const [idx, setIdx] = useState(-1) // -1: todavía no se proyectó nada de este himno
   const pantalla = usePantalla()
-  const audio = useRef(null)
+  const [sonido] = useState(() => new Audio()) // fuera de la página: así puede apagarse poco a poco al salir
+  const audio = useRef(sonido)
   const pendiente = useRef(null) // posición a aplicar cuando el audio termine de cargar
   const rejilla = useRef(null)
 
@@ -41,21 +44,52 @@ export default function Presentacion({ himno, activa, manejadorRef, alGuardar, p
   const reproducir = () => {
     const a = audio.current
     if (!a || !pista) return
+    cancelarDesvanecer(a)
     if (a.readyState >= 1) a.play().catch(() => setSonando(false))
     else pendiente.current = { t: 0, ...pendiente.current, sonar: true }
   }
 
-  const alCargar = () => {
+  const alCargar = useEffectEvent(() => {
     const p = pendiente.current
     pendiente.current = null
     if (!p) return
     audio.current.currentTime = Math.max(0, p.t + desfase)
     if (p.sonar) reproducir()
-  }
+  })
+  const alFallar = useEffectEvent(() => {
+    if (!pista) return
+    setError(true)
+    setSonando(false)
+    pendiente.current = null
+  })
+
+  useEffect(() => {
+    const a = audio.current
+    const eventos = {
+      loadedmetadata: () => alCargar(), error: () => alFallar(),
+      play: () => setSonando(true), pause: () => setSonando(false), ended: () => setSonando(false)
+    }
+    for (const [ev, fn] of Object.entries(eventos)) a.addEventListener(ev, fn)
+    return () => {
+      for (const [ev, fn] of Object.entries(eventos)) a.removeEventListener(ev, fn)
+      desvanecer(a, 1800)
+    }
+  }, [])
+
+  const archivo = pista?.archivo
+  useEffect(() => {
+    const a = audio.current
+    a.preload = 'auto'
+    if (archivo) a.src = `media://audio/${archivo}`
+    else {
+      a.removeAttribute('src')
+      a.load()
+    }
+  }, [archivo])
 
   const poner = (i) => {
     setIdx(i)
-    mostrar(escenaDe(himno, laminas[i]))
+    mostrar(escenaDe(himno, laminas[i], i))
   }
 
   const irA = (i) => {
@@ -97,7 +131,7 @@ export default function Presentacion({ himno, activa, manejadorRef, alGuardar, p
   useEffect(() => { if (presentarYa) alPresentar() }, [presentarYa])
 
   const avanzarConAudio = useEffectEvent(() => {
-    if (!sigueAudio || ajustando || pendiente.current || audio.current.seeking) return
+    if (!activa || !sigueAudio || ajustando || pendiente.current || audio.current.seeking) return
     const t = reloj() + 0.05 // margen por el redondeo al saltar
     const i = laminas.findLastIndex(l => l.inicio <= t)
     if (i >= 0 && i !== idx) poner(i)
@@ -109,9 +143,9 @@ export default function Presentacion({ himno, activa, manejadorRef, alGuardar, p
     return () => clearInterval(id)
   }, [sonando])
 
-  // Al pasar a la Biblia la música se detiene para que no cambie la pantalla
+  // Al pasar a otra cosa la música se apaga poco a poco y ya no mueve la pantalla
   useEffect(() => {
-    if (!activa) audio.current?.pause()
+    if (!activa) desvanecer(audio.current, 1800)
   }, [activa])
 
   useEffect(() => {
@@ -136,20 +170,15 @@ export default function Presentacion({ himno, activa, manejadorRef, alGuardar, p
 
   return (
     <main className="himno">
-      <audio
-        ref={audio} preload="auto"
-        src={pista ? `media://audio/${pista.archivo}` : undefined}
-        onLoadedMetadata={alCargar}
-        onPlay={() => setSonando(true)} onPause={() => setSonando(false)} onEnded={() => setSonando(false)}
-        onError={() => { if (pista) { setError(true); setSonando(false); pendiente.current = null } }}
-      />
-
       <header className="himno-cabeza">
         <span className="himno-numero">{himno.numero}</span>
         <div className="crece">
           <h1>{himno.titulo}</h1>
-          <p>{himno.categoria}</p>
+          <p>{himno.categoria}{cantado && <span title={`${cantado.veces} en total`}> · Cantado {haceCuanto(cantado.fecha)}</span>}</p>
         </div>
+        <button className="btn icono" aria-pressed={favorito} onClick={alMarcar} aria-label="Favorito" title={favorito ? 'Quitar de favoritos' : 'Agregar a favoritos'}>
+          <Icono n={favorito ? 'estrellaLlena' : 'estrella'} />
+        </button>
         <BotonCulto crear={() => itemHimno(himno, modo)} />
         <button className="btn" aria-pressed={ajustando} disabled={!pista} onClick={() => setAjustando(!ajustando)}>
           <Icono n="reloj" />Ajustar tiempos
@@ -188,6 +217,7 @@ export default function Presentacion({ himno, activa, manejadorRef, alGuardar, p
           />
           )
         : (
+          <div className="himno-cuerpo">
           <div className="rejilla" ref={rejilla}>
             {laminas.map((l, i) => (
               <button
@@ -202,6 +232,15 @@ export default function Presentacion({ himno, activa, manejadorRef, alGuardar, p
               </button>
             ))}
           </div>
+          <aside className="sigue" aria-label="En pantalla y siguiente">
+            {[[idx, pantalla.abierto ? 'En pantalla' : 'Actual'], [idx + 1, 'Sigue']].map(([i, nombre], n) => (
+              <figure key={nombre} data-ahora={n === 0 || undefined}>
+                <figcaption>{nombre}<span>{laminas[i]?.etiqueta}</span></figcaption>
+                {laminas[i] ? <img src={urlLamina(laminas[i].imagen)} alt={laminas[i].texto} /> : <p>{i < 0 ? 'Todavía nada' : 'Fin del himno'}</p>}
+              </figure>
+            ))}
+          </aside>
+          </div>
           )}
 
       <Transporte
@@ -212,7 +251,7 @@ export default function Presentacion({ himno, activa, manejadorRef, alGuardar, p
           const i = laminas.findLastIndex(l => l.inicio <= t + 0.05)
           if (i >= 0 && i !== idx) poner(i)
         }}
-        irA={irA} bloqueado={ajustando}
+        irA={irA} bloqueado={ajustando} alDesvanecer={() => desvanecer(audio.current, 4000)}
         sincronizar={sincronizar} setSincronizar={setSincronizar}
       />
     </main>

@@ -3,7 +3,7 @@ import Icono from './Iconos.jsx'
 import { formatoTiempo } from './util.js'
 
 export default function Transporte({
-  audioRef, pista, desfase, laminas, idx, sonando, alternar, buscar, irA, bloqueado, sincronizar, setSincronizar
+  audioRef, pista, desfase, laminas, idx, sonando, alternar, buscar, irA, bloqueado, alDesvanecer, sincronizar, setSincronizar
 }) {
   const barra = useRef(null)
   const texto = useRef(null)
@@ -36,6 +36,9 @@ export default function Transporte({
         </button>
         <button className="btn icono tocar" onClick={alternar} disabled={!pista} aria-label={sonando ? 'Pausar' : 'Reproducir'} title="Reproducir o pausar (Espacio)">
           <Icono n={sonando ? 'pausa' : 'reproducir'} t={22} />
+        </button>
+        <button className="btn icono" onClick={alDesvanecer} disabled={!sonando} aria-label="Terminar suave" title="Terminar suave: baja la música poco a poco">
+          <Icono n="desvanecer" t={22} />
         </button>
         <button className="btn icono" onClick={() => irA(idx + 1)} disabled={bloqueado || idx >= laminas.length - 1} aria-label="Diapositiva siguiente" title="Siguiente (flecha derecha)">
           <Icono n="siguiente" t={22} />

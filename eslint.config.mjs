@@ -7,7 +7,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 export default defineConfig([
   globalIgnores(['dist', 'instalador']),
   {
-    files: ['main.js', 'preload.js', 'datos.js', 'actualizar.js', 'empaquetar.js', 'dev.js'],
+    files: ['main.js', 'preload.js', 'datos.js', 'actualizar.js', 'biblias.js', 'copia.js', 'remoto.js', 'empaquetar.js', 'dev.js'],
     extends: [js.configs.recommended],
     languageOptions: { sourceType: 'commonjs', globals: globals.node },
   },

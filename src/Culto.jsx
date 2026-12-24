@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Icono from './Iconos.jsx'
+import { itemCuenta, itemImagen, itemTexto } from './anuncios.js'
 import { leerCita, prepararLibros } from './citas.js'
 import {
   abrirItem, agregar, elegirLista, eliminarLista, itemHimno, itemPasaje, listaActual, mover, nuevaLista, quitar,
-  renombrar, siguienteItem, useCulto
+  nombreDe, renombrar, siguienteItem, useCulto
 } from './culto.js'
 import { normalizar } from './util.js'
 
@@ -53,6 +54,7 @@ export default function Culto() {
     return [
       ...(cita.texto === texto && cita.item ? [cita.item] : []),
       ...hs.slice(0, MAX_HIMNOS).map(h => itemHimno(h)),
+      itemTexto(texto.trim()),
       { tipo: 'nota', titulo: texto.trim() }
     ]
   }, [texto, himnos, cita])
@@ -68,8 +70,14 @@ export default function Culto() {
     setArrastre(null)
   }
 
-  const icono = (i) => (i.tipo === 'himno' ? (i.modo ?? 'himno') : i.tipo === 'pasaje' ? 'biblia' : 'nota')
-  const nombreDe = (i) => (i.tipo === 'himno' ? `${i.numero}. ${i.titulo}` : i.titulo)
+  const agregarImagenes = async () => {
+    const nuevas = await window.fondo.agregar(true)
+    const ya = lista?.items.filter(i => i.tipo === 'imagen').length ?? 0
+    if (nuevas.length) agregar(...nuevas.map((n, i) => itemImagen(n, ya + i + 1)))
+  }
+
+  const ICONOS = { pasaje: 'biblia', texto: 'letra', imagen: 'imagen', cuenta: 'reloj', nota: 'nota' }
+  const icono = (i) => ICONOS[i.tipo] ?? i.modo ?? 'himno'
 
   return (
     <aside className="panel culto">
@@ -103,13 +111,14 @@ export default function Culto() {
           : (
             <div className="grupo">
               <button className="filtro" onClick={() => setNombre(lista.nombre)}><Icono n="lapiz" t={14} />Renombrar</button>
+              <button className="filtro" onClick={() => window.copia.exportar(lista.id)} title="Guardar solo esta lista para abrirla en otra computadora"><Icono n="enviar" t={14} />Enviar</button>
               <button className="filtro" onClick={() => setBorrando(true)}><Icono n="borrar" t={14} />Eliminar</button>
             </div>
             ))}
         <label className="buscador">
           <Icono n="mas" t={16} />
           <input
-            ref={caja} type="search" placeholder="Agregar: 8, jn 3 16 o nota" aria-label="Agregar himno, cita o nota"
+            ref={caja} type="search" placeholder="Agregar: 8, jn 3 16 o texto" aria-label="Agregar himno, cita o nota"
             value={texto} onChange={e => setTexto(e.target.value)}
             onKeyDown={e => {
               if (e.key === 'Enter' && opciones.length) elegir(opciones[0])
@@ -117,6 +126,11 @@ export default function Culto() {
             }}
           />
         </label>
+        <div className="agregar-anuncio">
+          <button className="btn" onClick={() => agregar(itemTexto())} title="Texto para proyectar: bienvenida, avisos, tema del sermón"><Icono n="letra" t={15} />Texto</button>
+          <button className="btn" onClick={agregarImagenes} title="Imágenes para proyectar"><Icono n="imagen" t={15} />Imagen</button>
+          <button className="btn" onClick={() => agregar(itemCuenta())} title="Cuenta regresiva antes de empezar"><Icono n="reloj" t={15} />Cuenta</button>
+        </div>
       </div>
 
       {texto.trim()
@@ -125,7 +139,7 @@ export default function Culto() {
             {opciones.map((o, i) => (
               <button key={i} className="fila" onClick={() => elegir(o)}>
                 <Icono n={icono(o)} t={16} />
-                <span className="crece">{o.tipo === 'nota' ? <>Nota: «{o.titulo}»</> : nombreDe(o)}</span>
+                <span className="crece">{o.tipo === 'nota' ? <>Nota: «{o.titulo}»<small>Solo la ves tú</small></> : o.tipo === 'texto' ? <>Anuncio: «{o.titulo}»<small>Para proyectar</small></> : nombreDe(o)}</span>
               </button>
             ))}
           </div>

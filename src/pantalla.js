@@ -18,6 +18,8 @@ export const usePantalla = () =>
     return () => oyentes.delete(fn)
   }, () => estado)
 
+export const alCambiarPantalla = (fn) => { oyentes.add(() => fn(estado)) }
+
 export function mostrar(escena) {
   cambiar({ escena, negro: false })
   window.proyector.enviar(escena)

@@ -1,7 +1,7 @@
 {
   "name": "app-iglesia",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "main": "main.js",
   "scripts": {
     "start": "vite build && electron .",
@@ -28,6 +28,7 @@
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.4.0",
+    "qrcode-generator": "^2.0.4",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "vite": "^8.0.0",
@@ -48,6 +49,9 @@
       "preload.js",
       "datos.js",
       "actualizar.js",
+      "biblias.js",
+      "copia.js",
+      "remoto.js",
       "dist/**",
       "package.json",
       "!**/node_modules/better-sqlite3/{deps,src,build/Release/obj}/**",

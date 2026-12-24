@@ -9,8 +9,10 @@ export const urlLamina = (imagen) => `media://lamina/${imagen}`
 
 export const crearLaminas = (himno) => himno.laminas.map((l, clave) => ({ ...l, clave }))
 
-export const escenaDe = (himno, lamina) => ({
+export const escenaDe = (himno, lamina, i) => ({
   tipo: 'lamina',
+  registro: i > 0 ? { tipo: 'himno', id: himno.id } : null, // ver solo el título no cuenta como cantado
+  texto: lamina.texto,
   imagen: urlLamina(lamina.imagen),
   resumen: `${himno.numero}. ${himno.titulo} · ${lamina.etiqueta}`
 })

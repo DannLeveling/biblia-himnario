@@ -12,14 +12,20 @@ contextBridge.exposeInMainWorld('biblia', {
   libros: llamar('biblia:libros'),
   capitulos: llamar('biblia:capitulos'),
   versiculos: llamar('biblia:versiculos'),
-  buscar: llamar('biblia:buscar')
+  buscar: llamar('biblia:buscar'),
+  versiones: llamar('biblia:versiones'),
+  usarVersion: llamar('biblia:usarVersion'),
+  importarVersion: llamar('biblia:importarVersion'),
+  renombrarVersion: llamar('biblia:renombrarVersion'),
+  quitarVersion: llamar('biblia:quitarVersion')
 })
 
 contextBridge.exposeInMainWorld('himnario', {
   listar: llamar('himnos:listar'),
   abrir: llamar('himnos:abrir'),
   buscarLetra: llamar('himnos:buscarLetra'),
-  guardarLaminas: llamar('himnos:guardarLaminas')
+  guardarLaminas: llamar('himnos:guardarLaminas'),
+  instrumentales: llamar('himnos:instrumentales')
 })
 
 contextBridge.exposeInMainWorld('fondo', {
@@ -36,6 +42,25 @@ contextBridge.exposeInMainWorld('culto', {
   eliminar: llamar('culto:eliminar')
 })
 
+contextBridge.exposeInMainWorld('marcas', {
+  himnos: llamar('marcas:himnos'),
+  biblia: llamar('marcas:biblia'),
+  alternar: llamar('marcas:alternar'),
+  borrarHistorial: llamar('marcas:borrarHistorial')
+})
+
+contextBridge.exposeInMainWorld('copia', {
+  exportar: llamar('copia:exportar'),
+  elegir: llamar('copia:elegir'),
+  aplicar: llamar('copia:aplicar')
+})
+
+contextBridge.exposeInMainWorld('remoto', {
+  info: llamar('remoto:info'),
+  activar: llamar('remoto:activar'),
+  estado: (datos) => ipcRenderer.send('remoto:estado', datos)
+})
+
 contextBridge.exposeInMainWorld('app', {
   version: llamar('app:version'),
   actualizar: llamar('app:actualizar'),
@@ -47,6 +72,9 @@ contextBridge.exposeInMainWorld('proyector', {
   cerrar: llamar('proyector:cerrar'),
   abierto: llamar('proyector:abierto'),
   escena: llamar('proyector:escena'),
+  pantallas: llamar('proyector:pantallas'),
+  elegirPantalla: llamar('proyector:elegirPantalla'),
+  identificar: llamar('proyector:identificar'),
   enviar: (datos) => ipcRenderer.send('proyector:enviar', datos),
   enviarTecla: (tecla) => ipcRenderer.send('proyector:tecla', tecla),
   alRecibir: escuchar('proyector:datos'),

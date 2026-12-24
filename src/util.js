@@ -7,6 +7,17 @@ export const formatoTiempo = (seg, decimas = false) => {
   return `${Math.floor(s / 60)}:${resto}`
 }
 
+// '2026-12-19 10:32:00' → 'hace 5 días'
+export function haceCuanto(fecha) {
+  const dia = new Date(`${fecha.slice(0, 10)}T00:00`)
+  const dias = Math.round((new Date().setHours(0, 0, 0, 0) - dia) / 86400000)
+  if (dias <= 0) return 'hoy'
+  if (dias === 1) return 'ayer'
+  if (dias < 14) return `hace ${dias} días`
+  if (dias < 60) return `hace ${Math.floor(dias / 7)} semanas`
+  return `el ${dia.toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' })}`
+}
+
 export const urlFondo = (archivo) => (archivo ? `media://fondo/${encodeURIComponent(archivo)}` : null)
 
 // Las teclas no deben mover diapositivas mientras se escribe o se usa un control

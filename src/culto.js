@@ -1,5 +1,6 @@
 // Listas del culto: himnos, pasajes y notas en orden. Se guardan solas con cada cambio
 import { useSyncExternalStore } from 'react'
+import { esAnuncio } from './anuncios.js'
 
 let estado = {
   listas: [], // [{ id, nombre, items }]
@@ -61,7 +62,12 @@ export const eliminarLista = (id) => enFila(async () => {
   elegirLista(listas[0]?.id ?? null)
 })
 
-export const agregar = (item) => editar(l => ({ items: [...l.items, { ...item, clave: crypto.randomUUID() }] }), true)
+// Los anuncios se abren al agregarlos, para completarlos
+export async function agregar(...items) {
+  const nuevos = items.map(i => ({ ...i, clave: crypto.randomUUID() }))
+  await editar(l => ({ items: [...l.items, ...nuevos] }), true)
+  if (esAnuncio(nuevos.at(-1)?.tipo)) abrirItem(nuevos.at(-1))
+}
 export const quitar = (clave) => editar(l => ({ items: l.items.filter(i => i.clave !== clave) }))
 export const cambiarItem = (clave, parte) =>
   editar(l => ({ items: l.items.map(i => (i.clave === clave ? { ...i, ...parte } : i)) }))
@@ -81,6 +87,8 @@ export function siguienteItem(e = estado) {
   const i = items.findIndex(x => x.clave === e.orden?.item.clave)
   return items.slice(i + 1).find(x => x.tipo !== 'nota') ?? null
 }
+
+export const nombreDe = (i) => (i.tipo === 'himno' ? `${i.numero}. ${i.titulo}` : i.titulo || i.texto?.split('\n')[0] || 'Anuncio sin título')
 
 export const itemHimno = (h, modo) => ({ tipo: 'himno', himnoId: h.id, numero: h.numero, titulo: h.titulo, modo })
 export const itemPasaje = (libro, capitulo, desde, hasta) => ({

@@ -39,3 +39,9 @@
 
 @keyframes aparecer { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .escena { animation: none; } }
+
+.titular, .cuerpo-anuncio { display: block; }
+.titular { color: #e6c27a; font-size: 1.35em; line-height: 1.2; }
+.titular + .cuerpo-anuncio { margin-top: .6em; }
+.cuenta-atras { flex: 1; display: grid; place-content: center; justify-items: center; text-align: center; font-weight: 600; font-size: 9cqh; line-height: 1.2; }
+.reloj { font-size: 34cqh; line-height: 1.1; color: #e6c27a; font-variant-numeric: tabular-nums; }

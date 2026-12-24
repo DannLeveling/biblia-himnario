@@ -7,9 +7,10 @@ import { abrirProyector, mostrar, usePantalla } from './pantalla.js'
 import { itemPasaje } from './culto.js'
 import { crearPaginas } from './pasajes.js'
 import { guardarEstilo, leerEstilo } from './aspecto.js'
+import { haceCuanto } from './util.js'
 import { buscarLibro, leerCita, prepararLibros } from './citas.js'
 
-export default function Biblia({ activa, enCulto, orden, manejadorRef }) {
+export default function Biblia({ activa, enCulto, orden, manejadorRef, versiones, cambiarVersion }) {
   const [libros, setLibros] = useState([])
   const [libro, setLibro] = useState(null)
   const [capitulos, setCapitulos] = useState([])
@@ -22,6 +23,9 @@ export default function Biblia({ activa, enCulto, orden, manejadorRef }) {
   const [resultados, setResultados] = useState([])
   const [aviso, setAviso] = useState('') // qué se encontró, o por qué no
   const [estilo, setEstilo] = useState(leerEstilo)
+  const [lista, setLista] = useState('libros') // libros | favoritos | leidos
+  const [marcas, setMarcas] = useState({ favoritos: [], leidos: [] })
+  const version = versiones.versiones.find(v => v.id === versiones.activa)?.nombre
   const texto = useRef(null)
   const pedido = useRef(0)
   const pantalla = usePantalla()
@@ -32,6 +36,20 @@ export default function Biblia({ activa, enCulto, orden, manejadorRef }) {
     window.fondo.leer().then(fondo => setEstilo(e => ({ ...e, fondo })))
     window.biblia.libros().then(ls => setLibros(prepararLibros(ls)))
   }, [])
+
+  const leerMarcas = () => window.marcas.biblia().then(setMarcas)
+  useEffect(() => { leerMarcas() }, [activa, lista, pantalla.abierto])
+
+  // Con otra versión, el capítulo abierto y lo que está en pantalla cambian al momento
+  const alCambiarVersion = useEffectEvent(async () => {
+    if (!capitulo) return
+    const n = ++pedido.current
+    const vs = await window.biblia.versiculos(capitulo.id)
+    if (n !== pedido.current) return
+    setVersiculos(vs)
+    rehacer(estilo, vs)
+  })
+  useEffect(() => { alCambiarVersion() }, [versiones.activa, version])
 
   const grupos = useMemo(() => [
     ['Antiguo Testamento', libros.filter(l => l.testamento === 'Antiguo')],
@@ -70,7 +88,7 @@ export default function Biblia({ activa, enCulto, orden, manejadorRef }) {
     const [desde, hasta] = a <= b ? [a, b] : [b, a]
     const elegidos = vs.filter(v => v.numero >= desde && v.numero <= hasta)
     if (!elegidos.length) return
-    const paginas = crearPaginas(l, cap, elegidos, estilo)
+    const paginas = crearPaginas(l, cap, elegidos, estilo, version)
     const i = final ? paginas.length - 1 : 0
     setPasaje({ desde, hasta: elegidos.at(-1).numero, paginas, i })
     setEligiendo(null)
@@ -131,9 +149,12 @@ export default function Biblia({ activa, enCulto, orden, manejadorRef }) {
     const nuevo = { ...estilo, ...parte }
     setEstilo(nuevo)
     guardarEstilo(nuevo)
+    rehacer(nuevo)
+  }
+  const rehacer = (nuevo, vs = versiculos) => {
     if (!pasaje) return
-    const elegidos = versiculos.filter(v => v.numero >= pasaje.desde && v.numero <= pasaje.hasta)
-    const paginas = crearPaginas(libro, capitulo, elegidos, nuevo)
+    const elegidos = vs.filter(v => v.numero >= pasaje.desde && v.numero <= pasaje.hasta)
+    const paginas = crearPaginas(libro, capitulo, elegidos, nuevo, version)
     const i = Math.max(0, paginas.findIndex(p => p.versiculos.at(-1).numero >= escena.versiculos[0].numero))
     setPasaje({ ...pasaje, paginas, i })
     if (vivo) mostrar(paginas[i])
@@ -227,6 +248,27 @@ export default function Biblia({ activa, enCulto, orden, manejadorRef }) {
     return () => { if (manejadorRef.current === fn) manejadorRef.current = null }
   }, [activa, manejadorRef])
 
+  const abrirMarca = async ({ libroId, capitulo: num, desde, hasta }) => {
+    const l = libros.find(x => x.id === libroId)
+    const caps = await window.biblia.capitulos(l.id)
+    abrirCapitulo(l, caps, caps.find(c => c.numero === num), () => [desde, hasta ?? desde])
+  }
+  const citaDe = (m) => `${libros.find(l => l.id === m.libroId)?.nombre} ${m.capitulo}:${m.desde}${m.hasta > m.desde ? `-${m.hasta}` : ''}`
+  const primero = pasaje && versiculos.find(v => v.numero === pasaje.desde)
+  const favorito = Boolean(primero) && marcas.favoritos.some(f => f.id === primero.id && f.hasta === pasaje.hasta)
+  const alternarFavorito = async () => {
+    await window.marcas.alternar('versiculo', primero.id, String(pasaje.hasta))
+    leerMarcas()
+  }
+
+  // Lo que saldrá con la flecha derecha
+  const siguiente = useMemo(() => {
+    if (!pasaje) return null
+    if (pasaje.paginas[pasaje.i + 1]) return pasaje.paginas[pasaje.i + 1]
+    const v = versiculos.find(x => x.numero === pasaje.hasta + 1)
+    return v ? crearPaginas(libro, capitulo, [v], estilo, version)[0] : null
+  }, [pasaje, versiculos, libro, capitulo, estilo, version])
+
   const elegido = (v) => pasaje && v.numero >= pasaje.desde && v.numero <= pasaje.hasta
   const actual = (v) => escena?.versiculos.some(t => t.numero === v.numero)
   const esPrimero = libro === libros[0] && capitulo === capitulos[0]
@@ -247,6 +289,11 @@ export default function Biblia({ activa, enCulto, orden, manejadorRef }) {
               }}
             />
           </label>
+          <div className="filtros">
+            {[['favoritos', 'estrella', 'Favoritos'], ['leidos', 'reloj', 'Leídos']].map(([id, icono, nombre]) => (
+              <button key={id} className="filtro" aria-pressed={lista === id} onClick={() => setLista(lista === id ? 'libros' : id)}><Icono n={icono} t={14} />{nombre}</button>
+            ))}
+          </div>
         </div>
         <div className="lista">
           {busqueda.trim().length >= 2
@@ -261,7 +308,21 @@ export default function Biblia({ activa, enCulto, orden, manejadorRef }) {
                 {!resultados.length && !aviso && <p className="vacio">Sin resultados. Prueba «Salmos 23:1» o menos palabras.</p>}
               </>
               )
-            : grupos.map(([nombre, ls]) => (
+            : lista !== 'libros'
+              ? (
+                <>
+                  {marcas[lista].map((m, i) => (
+                    <button key={i} className="fila" onClick={() => abrirMarca(m)}>
+                      <span className="crece">{citaDe(m)}{m.fecha && <small>{haceCuanto(m.fecha)}</small>}</span>
+                    </button>
+                  ))}
+                  {!marcas[lista].length && <p className="vacio">{lista === 'favoritos' ? 'Elige un pasaje y márcalo con la estrella para tenerlo aquí.' : 'Aquí aparecen los versículos que proyectes.'}</p>}
+                  {lista === 'leidos' && marcas.leidos.length > 0 && (
+                    <button className="filtro borrar-historial" onClick={async () => { await window.marcas.borrarHistorial('versiculo'); leerMarcas() }}><Icono n="borrar" t={14} />Borrar historial</button>
+                  )}
+                </>
+                )
+              : grupos.map(([nombre, ls]) => (
               <section key={nombre}>
                 <h3>{nombre}</h3>
                 <div className="libros">
@@ -353,7 +414,18 @@ export default function Biblia({ activa, enCulto, orden, manejadorRef }) {
             <span className="crece">{pasaje?.paginas.length > 1 ? `Parte ${pasaje.i + 1} de ${pasaje.paginas.length}` : escena?.referencia}</span>
             <button className="btn icono" onClick={() => avanzar(1)} aria-label="Siguiente" title="Siguiente (flecha derecha)"><Icono n="siguiente" /></button>
           </div>
-          <BotonCulto disabled={!pasaje} crear={() => itemPasaje(libro, capitulo.numero, pasaje.desde, pasaje.hasta)} />
+          {pasaje && (
+            <div className="visor-sigue">
+              <div className="visor-pantalla">{siguiente ? <Versiculos e={siguiente} /> : <p>{esUltimo ? 'Fin' : 'Capítulo siguiente'}</p>}</div>
+              <span>Sigue<small>{siguiente?.referencia}</small></span>
+            </div>
+          )}
+          <div className="grupo visor-guardar">
+            <BotonCulto disabled={!pasaje} crear={() => itemPasaje(libro, capitulo.numero, pasaje.desde, pasaje.hasta)} />
+            <button className="btn icono" disabled={!pasaje} aria-pressed={favorito} onClick={alternarFavorito} aria-label="Favorito" title={favorito ? 'Quitar de favoritos' : 'Agregar a favoritos'}>
+              <Icono n={favorito ? 'estrellaLlena' : 'estrella'} />
+            </button>
+          </div>
           <button className="btn principal" disabled={!escena || (vivo && pantalla.abierto && !pantalla.negro)} onClick={proyectar} title="Proyectar (Enter)">
             <Icono n="pantalla" />Proyectar
           </button>
@@ -361,7 +433,7 @@ export default function Biblia({ activa, enCulto, orden, manejadorRef }) {
             <input type="checkbox" checked={previa} onChange={e => { alternarPrevia(); e.target.blur() }} />
             <span>Ver antes de proyectar<small>{previa ? 'Al pulsar un versículo solo se prepara. Enter lo proyecta.' : 'Al pulsar un versículo sale directo en la pantalla.'}</small></span>
           </label>
-          <Aspecto estilo={estilo} cambiar={cambiarEstilo} />
+          <Aspecto estilo={estilo} cambiar={cambiarEstilo} versiones={versiones} cambiarVersion={cambiarVersion} />
         </aside>
       )}
     </div>

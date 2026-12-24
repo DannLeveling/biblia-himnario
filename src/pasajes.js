@@ -41,13 +41,14 @@ function paginar(versiculos, limite) {
   return llenar(trozos, max)
 }
 
-export function crearPaginas(libro, capitulo, versiculos, estilo) {
+export function crearPaginas(libro, capitulo, versiculos, estilo, version) {
   return paginar(versiculos, tamanoDe(estilo.tamano).limite).map(trozos => {
     const [a, z] = [trozos[0], trozos.at(-1)]
     const referencia = `${libro.nombre} ${capitulo.numero}:${a.numero}${z.numero > a.numero ? `-${z.numero}` : ''}`
     const parte = a.partes > 1 ? `${a.parte} de ${a.partes}` : null
     return {
-      tipo: 'versiculos', versiculos: trozos, numerar: versiculos.length > 1, referencia, parte, estilo,
+      tipo: 'versiculos', versiculos: trozos, numerar: versiculos.length > 1, referencia, parte, estilo, version,
+      registro: { tipo: 'versiculo', id: versiculos[0].id }, texto: trozos.map(t => t.texto).join('\n'),
       resumen: parte ? `${referencia} (${parte})` : referencia
     }
   })

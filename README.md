@@ -1,6 +1,6 @@
 # Biblia e Himnario
 
-App de escritorio (Electron + React) para proyectar la Biblia y los 613 himnos, con listas para preparar el orden del culto.
+App de escritorio (Electron + React) para proyectar la Biblia y los 613 himnos, con listas para preparar el orden del culto, anuncios, cuenta regresiva y control desde el celular.
 
 | Comando | Para qué |
 |---|---|
@@ -24,7 +24,16 @@ Las apps instaladas se actualizan solas. Los audios, las láminas, la base y los
 `recursos/publicar.yml` automatiza el paso 3 si se coloca en `.github/workflows/`; el token de git necesita el permiso `workflow`.
 
 ## Teclas
-Flechas o control de presentaciones: diapositiva anterior/siguiente. Espacio: reproducir/pausar. B: pantalla en negro. Esc: cerrar el proyector.
+Flechas o control de presentaciones: diapositiva anterior/siguiente. Espacio: reproducir/pausar. B: pantalla en negro. N: lo que sigue en la lista del culto. Esc: cerrar el proyector.
+
+## Pasar datos a otra computadora
+En Opciones, «Guardar copia» crea un archivo `.himnario` con los tiempos corregidos, las listas y los favoritos; «Abrir copia» lo importa en la otra. El botón «Enviar» de una lista guarda solo esa lista.
+
+## Control desde el celular
+Se activa en Opciones. Abre un servidor en el puerto 8642 de la red local; solo responde a quien tenga la clave del código QR.
+
+## Versiones de la Biblia
+La app trae la Reina-Valera 1909 (dominio público). En Opciones se pueden agregar otras desde un JSON (`[{ "chapters": [["versículo", …]] }]`, 66 libros en orden) o un TXT en formato VPL. Usa solo textos con permiso.
 
 ## Carpetas
 - `audio/himnos/{cantado,instrumental,acapella}/NNN.mp3`: audios por número de himno

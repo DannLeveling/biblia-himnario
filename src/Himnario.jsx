@@ -2,7 +2,8 @@ import { useDeferredValue, useEffect, useEffectEvent, useMemo, useRef, useState 
 import Icono from './Iconos.jsx'
 import Presentacion from './Presentacion.jsx'
 import { cambiarItem } from './culto.js'
-import { normalizar } from './util.js'
+import { usePantalla } from './pantalla.js'
+import { haceCuanto, normalizar } from './util.js'
 
 function filtrar(himnos, consulta) {
   if (!consulta) return himnos
@@ -35,7 +36,8 @@ export default function Himnario({ activa, enCulto, orden, manejadorRef }) {
   const [himno, setHimno] = useState(null)
   const [busqueda, setBusqueda] = useState('')
   const [enLetra, setEnLetra] = useState({ consulta: '', filas: [] })
-  const [soloRevisar, setSoloRevisar] = useState(false)
+  const [filtro, setFiltro] = useState(null) // null | 'favoritos' | 'cantados' | 'revisar'
+  const [marcas, setMarcas] = useState({ favoritos: [], cantados: [] })
   const [categoria, setCategoria] = useState('') // grupo entero o "Grupo: Subcategoría"
   const consulta = useDeferredValue(normalizar(busqueda))
   const [item, setItem] = useState(null) // de la lista del culto, si se abrió desde ahí
@@ -45,6 +47,11 @@ export default function Himnario({ activa, enCulto, orden, manejadorRef }) {
   useEffect(() => {
     window.himnario.listar().then(hs => setHimnos(hs.map(h => ({ ...h, norm: normalizar(h.titulo) }))))
   }, [])
+
+  // Lo cantado cambia al proyectar: se vuelve a leer al volver aquí, al abrir otro himno o al cerrar el proyector
+  const { abierto } = usePantalla()
+  const leerMarcas = () => window.marcas.himnos().then(setMarcas)
+  useEffect(() => { leerMarcas() }, [activa, abierto, himno?.id, filtro])
 
   useEffect(() => {
     if (consulta.length < 3 || /^\d+$/.test(consulta)) return
@@ -58,16 +65,24 @@ export default function Himnario({ activa, enCulto, orden, manejadorRef }) {
   const grupos = useMemo(() => agrupar(himnos), [himnos])
   const deCategoria = useMemo(() => himnos.filter(h => esDe(h, categoria)), [himnos, categoria])
   const porRevisar = useMemo(() => deCategoria.filter(h => h.estado === 'revisar'), [deCategoria])
+  const favoritos = useMemo(() => {
+    const ids = new Set(marcas.favoritos)
+    return deCategoria.filter(h => ids.has(h.id))
+  }, [deCategoria, marcas])
+  const cantados = useMemo(() => {
+    const porId = new Map(deCategoria.map(h => [h.id, h]))
+    return marcas.cantados.filter(c => porId.has(c.id)).map(c => ({ ...porId.get(c.id), linea: `${haceCuanto(c.fecha)}${c.veces > 1 ? `, ${c.veces} veces en total` : ''}` }))
+  }, [deCategoria, marcas])
   const visibles = useMemo(
-    () => filtrar(soloRevisar ? porRevisar : deCategoria, consulta),
-    [deCategoria, porRevisar, soloRevisar, consulta]
+    () => filtrar({ favoritos, cantados, revisar: porRevisar }[filtro] ?? deCategoria, consulta),
+    [deCategoria, porRevisar, favoritos, cantados, filtro, consulta]
   )
   const porLetra = useMemo(() => {
-    if (soloRevisar || enLetra.consulta !== consulta) return []
+    if (filtro || enLetra.consulta !== consulta) return []
     const ya = new Set(visibles.map(h => h.id))
     const porId = new Map(deCategoria.map(h => [h.id, h]))
     return enLetra.filas.filter(f => porId.has(f.id) && !ya.has(f.id)).map(f => ({ ...porId.get(f.id), linea: f.linea }))
-  }, [enLetra, consulta, visibles, deCategoria, soloRevisar])
+  }, [enLetra, consulta, visibles, deCategoria, filtro])
 
   const abrir = async (h, deCulto = null, presentar = 0) => {
     if (h.id === himno?.id && !deCulto) return
@@ -135,18 +150,21 @@ export default function Himnario({ activa, enCulto, orden, manejadorRef }) {
               </button>
             )}
           </div>
-          {(porRevisar.length > 0 || soloRevisar) && (
-            <button className="filtro" aria-pressed={soloRevisar} onClick={() => setSoloRevisar(!soloRevisar)}>
-              <Icono n="reloj" t={14} />Tiempos por revisar ({porRevisar.length})
-            </button>
-          )}
+          <div className="filtros">
+            {[['favoritos', 'estrella', 'Favoritos'], ['cantados', 'reloj', 'Cantados'], ...(porRevisar.length || filtro === 'revisar' ? [['revisar', 'lapiz', `Por revisar (${porRevisar.length})`]] : [])].map(([id, icono, nombre]) => (
+              <button key={id} className="filtro" aria-pressed={filtro === id} onClick={() => setFiltro(filtro === id ? null : id)}><Icono n={icono} t={14} />{nombre}</button>
+            ))}
+          </div>
         </div>
-        <div className="lista" key={categoria}>
+        <div className="lista" key={`${categoria} ${filtro}`}>
           {visibles.map(fila)}
           {porLetra.length > 0 && <h3>En la letra</h3>}
           {porLetra.map(fila)}
           {himnos.length > 0 && !visibles.length && !porLetra.length && (
-            <p className="vacio">Ningún himno coincide. {categoria ? 'Prueba a quitar el filtro de categoría.' : 'Prueba con otra palabra o con el número.'}</p>
+            <p className="vacio">{!consulta && filtro === 'favoritos' ? 'Marca un himno con la estrella para tenerlo aquí.' : !consulta && filtro === 'cantados' ? 'Aquí aparecen los himnos que proyectes, del más reciente al más antiguo.' : 'Ningún himno coincide.'} {consulta && (categoria ? 'Prueba a quitar el filtro de categoría.' : 'Prueba con otra palabra o con el número.')}</p>
+          )}
+          {filtro === 'cantados' && cantados.length > 0 && (
+            <button className="filtro borrar-historial" onClick={async () => { await window.marcas.borrarHistorial('himno'); leerMarcas() }}><Icono n="borrar" t={14} />Borrar historial</button>
           )}
         </div>
       </aside>
@@ -157,6 +175,8 @@ export default function Himnario({ activa, enCulto, orden, manejadorRef }) {
             key={item?.clave ?? himno.id} himno={himno} activa={activa} manejadorRef={manejadorRef}
             alGuardar={alGuardar} presentarYa={presentarYa}
             modoInicial={item?.modo}
+            favorito={marcas.favoritos.includes(himno.id)} cantado={marcas.cantados.find(c => c.id === himno.id)}
+            alMarcar={async () => { await window.marcas.alternar('himno', himno.id); leerMarcas() }}
             alCambiarModo={item ? modo => cambiarItem(item.clave, { modo }) : undefined}
           />
           )
