@@ -5,8 +5,11 @@ import Biblia from './Biblia.jsx'
 import Culto from './Culto.jsx'
 import Himnario from './Himnario.jsx'
 import Opciones from './Opciones.jsx'
-import { esAnuncio } from './anuncios.js'
-import { abrirItem, nombreDe, siguienteItem, useCulto } from './culto.js'
+import { esAnuncio, itemCuenta, itemImagen, itemTexto } from './anuncios.js'
+import {
+  abrirItem, agregar, elegirLista, itemHimno, itemPasaje, listaActual, mover, nombreDe, nuevaLista, quitar, siguienteItem, useCulto
+} from './culto.js'
+import { publicar, useOrden } from './ordenes.js'
 import { abrirProyector, alternarNegro, cerrarProyector, usePantalla } from './pantalla.js'
 import { estaEditando } from './util.js'
 import './estilos.css'
@@ -23,7 +26,9 @@ export default function App() {
   const pantalla = usePantalla()
   const [version, setVersion] = useState({})
   const [actualizando, setActualizando] = useState(false) // pide confirmar: la app se cierra un momento
-  const [opciones, setOpciones] = useState(false)
+  const [opciones, setOpciones] = useState(null) // null | 'todo' | 'celular'
+  const [remota, setRemota] = useState(null) // himno o pasaje que pidió el celular
+  const [celulares, setCelulares] = useState(0)
   const [versiones, setVersiones] = useState({ activa: 0, versiones: [] })
   const culto = useCulto()
   const { orden } = culto
@@ -33,7 +38,10 @@ export default function App() {
   const enCulto = seccion === 'culto'
   const vista = !enCulto ? seccion : { himno: 'himnario', pasaje: 'biblia' }[orden?.item.tipo]
   const anuncio = enCulto && esAnuncio(orden?.item.tipo)
-  const ordenDe = (tipo) => (orden?.item.tipo === tipo ? orden : null)
+  const ordenDe = (tipo) => {
+    const o = enCulto ? orden : remota
+    return o?.item.tipo === tipo ? o : null
+  }
 
   const comun = useEffectEvent((tecla) => {
     if (tecla === 'b' || tecla === 'B' || tecla === '.') { alternarNegro(); return true }
@@ -65,14 +73,6 @@ export default function App() {
     return window.app.alHaberActualizacion(lista => setVersion(v => ({ ...v, lista })))
   }, [])
 
-  // Lo que se ve en el control del celular
-  const sigue = enCulto ? siguienteItem(culto) : null
-  const nombreSigue = sigue && nombreDe(sigue)
-  useEffect(() => {
-    const { abierto, negro, escena } = pantalla
-    window.remoto.estado({ abierto, negro, ahora: escena?.resumen, texto: escena?.texto, sigue: nombreSigue })
-  }, [pantalla, nombreSigue])
-
   const cambiarVersion = async (id) => {
     await window.biblia.usarVersion(id)
     setVersiones(await window.biblia.versiones())
@@ -80,8 +80,56 @@ export default function App() {
 
   const cambiarSeccion = (s) => {
     setSeccion(s)
+    setRemota(null)
     localStorage.setItem('seccion', s)
   }
+
+  // ---- Celular: lo que ve ----
+  useEffect(() => { window.remoto.info().then(i => setCelulares(i.conectados)); return window.remoto.alConectar(setCelulares) }, [])
+  useEffect(() => { publicar('pantalla', pantalla) }, [pantalla])
+  useEffect(() => { publicar('versiones', versiones) }, [versiones])
+  useEffect(() => {
+    const sigue = siguienteItem(culto)
+    publicar('culto', {
+      id: culto.id, listas: culto.listas.map(l => ({ id: l.id, nombre: l.nombre })), items: listaActual(culto)?.items ?? [],
+      actual: enCulto ? orden?.item.clave ?? null : null, sigue: sigue && { clave: sigue.clave, nombre: nombreDe(sigue) }
+    })
+  }, [culto, orden, enCulto])
+
+  // ---- Celular: lo que pide ----
+  const pedir = (item, para) => {
+    cambiarSeccion(para)
+    setRemota({ n: Date.now(), item, proyectar: true })
+  }
+  const proyectarItem = (item) => {
+    cambiarSeccion('culto')
+    abrirItem(item, true)
+  }
+  const crearItem = ({ que, ...d }) => ({
+    himno: () => itemHimno(d, d.modo),
+    pasaje: () => itemPasaje({ id: d.libroId, nombre: d.nombre }, d.capitulo, d.desde, d.hasta),
+    texto: () => ({ ...itemTexto(d.titulo), texto: d.texto, ...(d.fondo && { fondo: d.fondo }) }),
+    cuenta: () => ({ ...itemCuenta(), minutos: d.minutos, musica: d.musica }),
+    imagen: () => itemImagen(d.imagen, (listaActual(culto)?.items.filter(i => i.tipo === 'imagen').length ?? 0) + 1)
+  })[que]()
+  useOrden('himno', ({ id, modo, lamina }) => pedir({ tipo: 'himno', himnoId: id, modo, lamina }, 'himnario'))
+  useOrden('pasaje', (p) => pedir({ tipo: 'pasaje', ...p }, 'biblia'))
+  useOrden('mover-pantalla', ({ paso }) => manejadorRef.current?.(paso > 0 ? 'ArrowRight' : 'ArrowLeft'))
+  useOrden('proyector', ({ abrir }) => (abrir ? abrirProyector() : cerrarProyector()))
+  useOrden('negro', alternarNegro)
+  useOrden('version', ({ id }) => cambiarVersion(id))
+  useOrden('culto-abrir', ({ clave }) => {
+    const item = listaActual(culto)?.items.find(i => i.clave === clave)
+    if (item) proyectarItem(item)
+  })
+  useOrden('culto-agregar', async ({ proyectar, ...d }) => {
+    const item = await agregar(crearItem(d))
+    if (proyectar) proyectarItem(item)
+  })
+  useOrden('culto-quitar', ({ clave }) => quitar(clave))
+  useOrden('culto-mover', ({ clave, destino }) => mover(clave, destino))
+  useOrden('culto-lista', ({ id }) => elegirLista(id))
+  useOrden('culto-nueva', nuevaLista)
 
   return (
     <div className="app">
@@ -122,7 +170,8 @@ export default function App() {
           {pantalla.abierto
             ? <button className="btn" onClick={cerrarProyector} title="Cerrar proyector (Esc)"><Icono n="cerrar" />Cerrar proyector</button>
             : <button className="btn" onClick={abrirProyector}><Icono n="pantalla" />Abrir proyector</button>}
-          <button className="btn icono" onClick={() => setOpciones(true)} aria-label="Opciones" title="Opciones: pantalla, celular, copias y versiones"><Icono n="opciones" /></button>
+          <button className="btn icono" data-conectado={celulares > 0 || undefined} onClick={() => setOpciones('celular')} aria-label="Usar el celular" title={celulares ? `${celulares} ${celulares === 1 ? 'celular conectado' : 'celulares conectados'}` : 'Usar el celular como control'}><Icono n="celular" /></button>
+          <button className="btn icono" onClick={() => setOpciones('todo')} aria-label="Opciones" title="Opciones: pantalla, copias y versiones"><Icono n="opciones" /></button>
         </div>
       </header>
 
@@ -145,7 +194,7 @@ export default function App() {
           </main>
         )}
       </div>
-      {opciones && <Opciones alCerrar={() => setOpciones(false)} alCambiarVersion={setVersiones} />}
+      {opciones && <Opciones ir={opciones} celulares={celulares} alCerrar={() => setOpciones(null)} alCambiarVersion={setVersiones} />}
     </div>
   )
 }

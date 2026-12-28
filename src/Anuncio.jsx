@@ -3,7 +3,8 @@ import Icono from './Iconos.jsx'
 import Cartel from './Cartel.jsx'
 import Fondos from './Fondos.jsx'
 import { escenaAnuncio, finDe } from './anuncios.js'
-import { abrirItem, cambiarItem, siguienteItem } from './culto.js'
+import { abrirItem, cambiarItem, siguienteItem, tomarOrden } from './culto.js'
+import { useOrden } from './ordenes.js'
 import { abrirProyector, mostrar, usePantalla } from './pantalla.js'
 import { ponerMusica, quitarMusica } from './sonido.js'
 import { urlFondo } from './util.js'
@@ -37,8 +38,10 @@ export default function Anuncio({ orden, manejadorRef }) {
     if (!pantalla.abierto) abrirProyector()
   }
 
-  const cumplir = useEffectEvent(() => { if (orden.proyectar) proyectar() })
+  const cumplir = useEffectEvent(() => { if (tomarOrden(orden)) proyectar() })
   useEffect(() => { cumplir() }, [orden.n])
+
+  useOrden('editar-anuncio', ({ clave, parte }) => (clave === d.clave ? cambiar(parte) : cambiarItem(clave, parte)))
 
   const alTecla = useEffectEvent((tecla) => {
     if (tecla === 'Enter') { proyectar(); return true }

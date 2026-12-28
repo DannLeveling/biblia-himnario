@@ -34,7 +34,7 @@ function Pantallas() {
   )
 }
 
-function Celular() {
+function Celular({ celulares }) {
   const [info, setInfo] = useState({})
   useEffect(() => { window.remoto.info().then(setInfo) }, [])
   const qr = useMemo(() => {
@@ -46,10 +46,10 @@ function Celular() {
   }, [info.url])
   return (
     <section>
-      <h2>Control desde el celular</h2>
+      <h2>Usar el celular</h2>
       <label className="visor-opcion">
         <input type="checkbox" checked={Boolean(info.activo)} onChange={async e => setInfo(await window.remoto.activar(e.target.checked))} />
-        <span>Permitir el control<small>El celular debe estar en el mismo wifi que esta computadora.</small></span>
+        <span>Permitir que el celular maneje la app<small>El celular debe estar en el mismo wifi que esta computadora.</small></span>
       </label>
       {info.error && <p className="nota error">{info.error}</p>}
       {info.activo && !info.url && <p className="nota">Esta computadora no está conectada a ninguna red.</p>}
@@ -57,8 +57,9 @@ function Celular() {
         <div className="qr">
           <img src={qr} alt="Código para abrir el control en el celular" />
           <div>
-            <p>Escanéalo con la cámara del celular.</p>
-            <p className="suave">Si Windows pregunta, permite el acceso en redes privadas. Quien tenga este código puede mover las diapositivas.</p>
+            <p><strong>{celulares ? `${celulares} ${celulares === 1 ? 'celular conectado' : 'celulares conectados'}` : 'Escanéalo con la cámara del celular.'}</strong></p>
+            <p>Para tenerlo como una app, en el menú del navegador elige «Agregar a pantalla de inicio».</p>
+            <p className="suave">Si Windows pregunta, permite el acceso en redes privadas. Quien tenga este código puede manejar todo.</p>
             <code>{info.url}</code>
           </div>
         </div>
@@ -182,20 +183,26 @@ function Versiones({ alCambiar }) {
   )
 }
 
-export default function Opciones({ alCerrar, alCambiarVersion }) {
+export default function Opciones({ ir, celulares, alCerrar, alCambiarVersion }) {
   const dialogo = useRef(null)
   useEffect(() => { dialogo.current.showModal() }, [])
+  const deCelular = ir === 'celular'
   return (
     <dialog className="opciones" ref={dialogo} onClose={alCerrar} aria-labelledby="titulo-opciones">
       <header>
-        <h1 id="titulo-opciones" className="crece">Opciones</h1>
+        <h1 id="titulo-opciones" className="crece">{deCelular ? 'Celular' : 'Opciones'}</h1>
         <button className="btn icono" onClick={() => dialogo.current.close()} aria-label="Cerrar" title="Cerrar (Esc)"><Icono n="cerrar" /></button>
       </header>
       <div className="opciones-cuerpo">
-        <Pantallas />
-        <Celular />
-        <Copias />
-        <Versiones alCambiar={alCambiarVersion} />
+        {deCelular
+          ? <Celular celulares={celulares} />
+          : (
+            <>
+              <Pantallas />
+              <Copias />
+              <Versiones alCambiar={alCambiarVersion} />
+            </>
+            )}
       </div>
     </dialog>
   )

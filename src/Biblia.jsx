@@ -4,7 +4,8 @@ import BotonCulto from './BotonCulto.jsx'
 import Icono from './Iconos.jsx'
 import Versiculos from './Versiculos.jsx'
 import { abrirProyector, mostrar, usePantalla } from './pantalla.js'
-import { itemPasaje } from './culto.js'
+import { itemPasaje, tomarOrden } from './culto.js'
+import { publicar, useOrden } from './ordenes.js'
 import { crearPaginas } from './pasajes.js'
 import { guardarEstilo, leerEstilo } from './aspecto.js'
 import { haceCuanto } from './util.js'
@@ -101,7 +102,10 @@ export default function Biblia({ activa, enCulto, orden, manejadorRef, versiones
   }
 
   // Pasaje pedido desde la lista del culto
-  const cumplir = useEffectEvent(async ({ item, proyectar: ya }) => {
+  const cumplir = useEffectEvent(async (o) => {
+    const { item } = o
+    const ya = tomarOrden(o)
+    if (!item.clave && !ya) return
     const l = libros.find(x => x.id === item.libroId)
     const caps = await window.biblia.capitulos(l.id)
     await abrirCapitulo(l, caps, caps.find(c => c.numero === item.capitulo),
@@ -159,6 +163,20 @@ export default function Biblia({ activa, enCulto, orden, manejadorRef, versiones
     setPasaje({ ...pasaje, paginas, i })
     if (vivo) mostrar(paginas[i])
   }
+
+  // Lo que ve y pide el celular
+  useOrden('aspecto', ({ parte }) => {
+    if (parte.fondo) window.fondo.usar(parte.fondo)
+    cambiarEstilo(parte)
+  })
+  useEffect(() => { publicar('aspecto', estilo) }, [estilo])
+  const capituloNumero = capitulo?.numero
+  useEffect(() => {
+    publicar('biblia', pasaje && {
+      libroId: libro.id, capitulo: capituloNumero, desde: pasaje.desde, hasta: pasaje.hasta,
+      parte: pasaje.i + 1, partes: pasaje.paginas.length, activa, vivo
+    })
+  }, [pasaje, libro, capituloNumero, activa, vivo])
 
   const alternarPrevia = () => {
     localStorage.setItem('vista-previa', previa ? 'no' : 'si')

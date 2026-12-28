@@ -60,6 +60,7 @@ kbd {
 .btn:hover:not(:disabled) { background: var(--alto); border-color: #4a5160; }
 .btn[aria-pressed='true'] { color: var(--oro); border-color: var(--oro); background: var(--oro-fondo); }
 .btn.icono { padding: 0; width: 36px; justify-content: center; }
+.btn[data-conectado] { color: var(--vivo); border-color: var(--vivo); }
 .btn.principal { background: var(--oro); border-color: var(--oro); color: #1c160a; font-weight: 600; }
 .btn.principal:hover:not(:disabled) { background: #e6c483; border-color: #e6c483; }
 

@@ -67,6 +67,7 @@ export async function agregar(...items) {
   const nuevos = items.map(i => ({ ...i, clave: crypto.randomUUID() }))
   await editar(l => ({ items: [...l.items, ...nuevos] }), true)
   if (esAnuncio(nuevos.at(-1)?.tipo)) abrirItem(nuevos.at(-1))
+  return nuevos.at(-1)
 }
 export const quitar = (clave) => editar(l => ({ items: l.items.filter(i => i.clave !== clave) }))
 export const cambiarItem = (clave, parte) =>
@@ -79,6 +80,14 @@ export const mover = (clave, destino) => editar(l => {
 
 export function abrirItem(item, proyectar = false) {
   if (item.tipo !== 'nota') cambiar({ orden: { n: (estado.orden?.n ?? 0) + 1, item, proyectar } })
+}
+
+// Cada orden de proyectar se cumple una vez: al volver a la sección no se proyecta de nuevo
+const cumplidas = new WeakSet()
+export function tomarOrden(orden) {
+  if (!orden.proyectar || cumplidas.has(orden)) return false
+  cumplidas.add(orden)
+  return true
 }
 
 // El primer himno o pasaje después del que está abierto; las notas se saltan

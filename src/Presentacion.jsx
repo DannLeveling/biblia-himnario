@@ -5,6 +5,7 @@ import AjusteTiempos from './AjusteTiempos.jsx'
 import Transporte from './Transporte.jsx'
 import { MODOS, crearLaminas, escenaDe, urlLamina } from './laminas.js'
 import { itemHimno } from './culto.js'
+import { publicar, useOrden } from './ordenes.js'
 import { abrirProyector, mostrar, usePantalla } from './pantalla.js'
 import { cancelarDesvanecer, desvanecer } from './sonido.js'
 import { haceCuanto } from './util.js'
@@ -41,6 +42,14 @@ export default function Presentacion({ himno, activa, manejadorRef, alGuardar, p
     else pendiente.current = { sonar: false, ...pendiente.current, t }
   }
 
+  // Mover la barra del audio lleva también la letra
+  const saltar = (t) => {
+    buscar(t)
+    if (!sigueAudio || ajustando) return
+    const i = laminas.findLastIndex(l => l.inicio <= t + 0.05)
+    if (i >= 0 && i !== idx) poner(i)
+  }
+
   const reproducir = () => {
     const a = audio.current
     if (!a || !pista) return
@@ -49,6 +58,13 @@ export default function Presentacion({ himno, activa, manejadorRef, alGuardar, p
     else pendiente.current = { t: 0, ...pendiente.current, sonar: true }
   }
 
+  const contar = useEffectEvent(() => {
+    const a = audio.current
+    publicar('himno', {
+      id: himno.id, numero: himno.numero, titulo: himno.titulo, activa, modo, idx, sonando,
+      total: laminas.length, conAudio: Boolean(pista), desfase, pos: a.currentTime, dur: a.duration || 0
+    })
+  })
   const alCargar = useEffectEvent(() => {
     const p = pendiente.current
     pendiente.current = null
@@ -66,7 +82,7 @@ export default function Presentacion({ himno, activa, manejadorRef, alGuardar, p
   useEffect(() => {
     const a = audio.current
     const eventos = {
-      loadedmetadata: () => alCargar(), error: () => alFallar(),
+      loadedmetadata: () => { alCargar(); contar() }, seeked: () => contar(), error: () => alFallar(),
       play: () => setSonando(true), pause: () => setSonando(false), ended: () => setSonando(false)
     }
     for (const [ev, fn] of Object.entries(eventos)) a.addEventListener(ev, fn)
@@ -107,11 +123,11 @@ export default function Presentacion({ himno, activa, manejadorRef, alGuardar, p
     }
   }
 
-  const presentar = () => {
+  const presentar = (desde = 0) => {
     abrirProyector()
-    irA(0)
+    irA(desde)
     if (pista) {
-      buscar(0)
+      buscar(desde ? laminas[desde].inicio : 0)
       reproducir()
     }
   }
@@ -127,8 +143,18 @@ export default function Presentacion({ himno, activa, manejadorRef, alGuardar, p
     else localStorage.setItem('modo', nuevo)
   }
 
-  const alPresentar = useEffectEvent(presentar)
-  useEffect(() => { if (presentarYa) alPresentar() }, [presentarYa])
+  const alPresentar = useEffectEvent(({ item }) => presentar(laminas[item.lamina] ? item.lamina : 0))
+  useEffect(() => { if (presentarYa) alPresentar(presentarYa) }, [presentarYa])
+
+  // Lo que ve y pide el celular
+  useEffect(() => { contar() }, [activa, modo, idx, sonando])
+  useOrden('lamina', ({ i }) => irA(i))
+  useOrden('modo', (o) => { if (o.modo === 'letra' || pistas.has(o.modo)) cambiarModo(o.modo) })
+  useOrden('musica', ({ hacer, t }) => {
+    if (hacer === 'alternar') alternar()
+    if (hacer === 'terminar') desvanecer(audio.current, 4000)
+    if (hacer === 'buscar') saltar(t)
+  })
 
   const avanzarConAudio = useEffectEvent(() => {
     if (!activa || !sigueAudio || ajustando || pendiente.current || audio.current.seeking) return
@@ -183,7 +209,7 @@ export default function Presentacion({ himno, activa, manejadorRef, alGuardar, p
         <button className="btn" aria-pressed={ajustando} disabled={!pista} onClick={() => setAjustando(!ajustando)}>
           <Icono n="reloj" />Ajustar tiempos
         </button>
-        <button className="btn principal" onClick={presentar}><Icono n="pantalla" />Presentar</button>
+        <button className="btn principal" onClick={() => presentar()}><Icono n="pantalla" />Presentar</button>
       </header>
 
       <div className="modos" role="radiogroup" aria-label="Versión del himno">
@@ -245,12 +271,7 @@ export default function Presentacion({ himno, activa, manejadorRef, alGuardar, p
 
       <Transporte
         audioRef={audio} pista={pista} desfase={desfase} laminas={laminas} idx={idx}
-        sonando={sonando} alternar={alternar} buscar={(t) => {
-          buscar(t)
-          if (!sigueAudio || ajustando) return
-          const i = laminas.findLastIndex(l => l.inicio <= t + 0.05)
-          if (i >= 0 && i !== idx) poner(i)
-        }}
+        sonando={sonando} alternar={alternar} buscar={saltar}
         irA={irA} bloqueado={ajustando} alDesvanecer={() => desvanecer(audio.current, 4000)}
         sincronizar={sincronizar} setSincronizar={setSincronizar}
       />

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Icono from './Iconos.jsx'
+import { publicar, useOrden } from './ordenes.js'
 import { formatoTiempo } from './util.js'
 
 export default function Transporte({
@@ -10,7 +11,15 @@ export default function Transporte({
   const [duracion, setDuracion] = useState(0)
   const [volumen, setVolumen] = useState(() => Number(localStorage.getItem('volumen') ?? 1))
 
-  useEffect(() => { audioRef.current.volume = volumen }, [audioRef, volumen])
+  useEffect(() => {
+    audioRef.current.volume = volumen
+    publicar('volumen', volumen)
+  }, [audioRef, volumen])
+  const cambiarVolumen = (v) => {
+    setVolumen(v)
+    localStorage.setItem('volumen', v)
+  }
+  useOrden('volumen', ({ nivel }) => cambiarVolumen(Math.min(1, Math.max(0, Number(nivel) || 0))))
 
   // El avance se escribe directo en el DOM: no hay que redibujar la vista varias veces por segundo
   useEffect(() => {
@@ -68,10 +77,7 @@ export default function Transporte({
           <Icono n="volumen" />
           <input
             type="range" min="0" max="1" step="0.05" value={volumen} aria-label="Volumen" onPointerUp={e => e.target.blur()}
-            onChange={e => {
-              setVolumen(Number(e.target.value))
-              localStorage.setItem('volumen', e.target.value)
-            }}
+            onChange={e => cambiarVolumen(Number(e.target.value))}
           />
         </label>
       </div>

@@ -1,7 +1,7 @@
 import { useDeferredValue, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import Icono from './Iconos.jsx'
 import Presentacion from './Presentacion.jsx'
-import { cambiarItem } from './culto.js'
+import { cambiarItem, tomarOrden } from './culto.js'
 import { usePantalla } from './pantalla.js'
 import { haceCuanto, normalizar } from './util.js'
 
@@ -41,7 +41,7 @@ export default function Himnario({ activa, enCulto, orden, manejadorRef }) {
   const [categoria, setCategoria] = useState('') // grupo entero o "Grupo: Subcategoría"
   const consulta = useDeferredValue(normalizar(busqueda))
   const [item, setItem] = useState(null) // de la lista del culto, si se abrió desde ahí
-  const [presentarYa, setPresentarYa] = useState(0) // número de la orden del culto que pide presentar
+  const [presentar, setPresentar] = useState(null) // orden del culto o del celular que pide proyectar
   const pedido = useRef(0)
 
   useEffect(() => {
@@ -84,17 +84,20 @@ export default function Himnario({ activa, enCulto, orden, manejadorRef }) {
     return enLetra.filas.filter(f => porId.has(f.id) && !ya.has(f.id)).map(f => ({ ...porId.get(f.id), linea: f.linea }))
   }, [enLetra, consulta, visibles, deCategoria, filtro])
 
-  const abrir = async (h, deCulto = null, presentar = 0) => {
-    if (h.id === himno?.id && !deCulto) return
+  const abrir = async (h, deCulto = null, pedir = null) => {
+    if (h.id === himno?.id && !deCulto && !pedir) return
     const n = ++pedido.current // si se pulsan varios seguidos, gana el último
     const datos = h.id === himno?.id ? himno : await window.himnario.abrir(h.id)
     if (n !== pedido.current) return
     setHimno(datos)
     setItem(deCulto)
-    setPresentarYa(presentar)
+    setPresentar(pedir)
   }
 
-  const cumplir = useEffectEvent((o) => abrir({ id: o.item.himnoId }, o.item, o.proyectar ? o.n : 0))
+  const cumplir = useEffectEvent((o) => {
+    const proyectar = tomarOrden(o)
+    if (o.item.clave || proyectar) abrir({ id: o.item.himnoId }, o.item.clave ? o.item : null, proyectar ? o : null)
+  })
   useEffect(() => { if (orden) cumplir(orden) }, [orden])
 
   const alGuardar = (laminas) => {
@@ -172,9 +175,9 @@ export default function Himnario({ activa, enCulto, orden, manejadorRef }) {
       {himno
         ? (
           <Presentacion
-            key={item?.clave ?? himno.id} himno={himno} activa={activa} manejadorRef={manejadorRef}
-            alGuardar={alGuardar} presentarYa={presentarYa}
-            modoInicial={item?.modo}
+            key={item?.clave ?? (presentar ? `celular ${presentar.n}` : himno.id)} himno={himno} activa={activa} manejadorRef={manejadorRef}
+            alGuardar={alGuardar} presentarYa={presentar}
+            modoInicial={(item ?? presentar?.item)?.modo}
             favorito={marcas.favoritos.includes(himno.id)} cantado={marcas.cantados.find(c => c.id === himno.id)}
             alMarcar={async () => { await window.marcas.alternar('himno', himno.id); leerMarcas() }}
             alCambiarModo={item ? modo => cambiarItem(item.clave, { modo }) : undefined}

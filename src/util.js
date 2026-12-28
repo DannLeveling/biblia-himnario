@@ -18,7 +18,9 @@ export function haceCuanto(fecha) {
   return `el ${dia.toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' })}`
 }
 
-export const urlFondo = (archivo) => (archivo ? `media://fondo/${encodeURIComponent(archivo)}` : null)
+// De dónde salen las imágenes; el celular se las pide a la PC
+export const medios = { base: 'media://' }
+export const urlFondo = (archivo) => (archivo ? `${medios.base}fondo/${encodeURIComponent(archivo)}` : null)
 
 // Las teclas no deben mover diapositivas mientras se escribe o se usa un control
 export const estaEditando = (el) =>

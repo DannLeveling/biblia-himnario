@@ -1,3 +1,5 @@
+import { medios } from './util.js'
+
 export const MODOS = [
   ['cantado', 'Cantado', 'Voces y música'],
   ['instrumental', 'Instrumental', 'Solo música'],
@@ -5,7 +7,7 @@ export const MODOS = [
   ['letra', 'Solo letra', 'Sin audio']
 ]
 
-export const urlLamina = (imagen) => `media://lamina/${imagen}`
+export const urlLamina = (imagen) => `${medios.base}lamina/${imagen}`
 
 export const crearLaminas = (himno) => himno.laminas.map((l, clave) => ({ ...l, clave }))
 

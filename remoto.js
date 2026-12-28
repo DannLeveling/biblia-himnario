@@ -1,11 +1,22 @@
-// Control desde el celular: una página en la red wifi de la iglesia. Apagado hasta que se active en Opciones
+// App del celular: la PC la entrega por el wifi de la iglesia y recibe sus órdenes. Apagado hasta activarlo en Opciones
 const http = require('http')
 const os = require('os')
+const path = require('path')
+const fs = require('fs')
 const { randomBytes, timingSafeEqual } = require('crypto')
 
 const PUERTO = 8642
-const TECLAS = new Set(['ArrowRight', 'ArrowLeft', ' ', 'b', 'n'])
+const MB = 1024 * 1024
 const VIRTUAL = /vethernet|virtual|vmware|wsl|docker|loopback|bluetooth|vpn|tailscale|zerotier/i
+const TIPOS = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml'
+}
+// Sin start_url: el acceso directo guarda la dirección completa, con la clave
+const MANIFIESTO = JSON.stringify({
+  name: 'Biblia e Himnario', short_name: 'Himnario', display: 'fullscreen', orientation: 'landscape',
+  background_color: '#15171c', theme_color: '#15171c', icons: [{ src: '/icono.png', sizes: '256x256', type: 'image/png' }]
+})
 
 const direccion = () => {
   const ips = Object.entries(os.networkInterfaces())
@@ -15,71 +26,112 @@ const direccion = () => {
   return ips[0]?.ip ?? null
 }
 
-const PAGINA = `<!doctype html><html lang="es"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>Control del proyector</title>
-<style>
-*{box-sizing:border-box;margin:0}body{height:100dvh;display:flex;flex-direction:column;gap:12px;padding:16px;background:#15171c;color:#eceae4;font:16px/1.4 system-ui,sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none}
-#e{color:#a4a8b3;font-size:14px}#t{font-weight:600;font-size:18px}#x{flex:1;min-height:0;overflow:auto;white-space:pre-line;font-size:19px;color:#d5d3cc}
-button{font:inherit;font-weight:600;color:inherit;background:#242832;border:1px solid #323743;border-radius:14px;min-height:58px;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 12px}
-button:active{background:#362e20;border-color:#d9b36c}button:disabled{opacity:.4}button[aria-pressed=true]{color:#d9b36c;border-color:#d9b36c}
-.f{display:grid;grid-template-columns:1fr 1fr;gap:12px}.g{grid-template-columns:1fr 2fr}.g button{min-height:110px}#s{background:#d9b36c;color:#1c160a;border-color:#d9b36c}
-svg{width:28px;height:28px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#q span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}[hidden]{display:none!important}
-</style>
-<p id="e">Conectando</p><p id="t"></p><div id="x"></div>
-<button id="q" data-k="n" hidden><span></span></button>
-<div class="f"><button data-k=" "><svg viewBox="0 0 24 24"><path d="M5 5v14l8-7zM17 5v14M21 5v14"/></svg>Música</button><button id="b" data-k="b"><svg viewBox="0 0 24 24"><path d="M2 2l20 20M17 17H4a2 2 0 0 1-2-2V5M8 3h12a2 2 0 0 1 2 2v10M8 21h8M12 17v4"/></svg>Negro</button></div>
-<div class="f g"><button data-k="ArrowLeft" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><button id="s" data-k="ArrowRight">Siguiente<svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button></div>
-<script>
-const k=location.hash.slice(1),$=i=>document.getElementById(i);let ver=-1
-const pedir=(r,o={})=>fetch(r,{...o,headers:{'x-clave':k}})
-async function leer(){try{const r=await pedir('/estado');if(r.status==403){$('e').textContent='Vuelve a escanear el código en la computadora';return}
-const d=await r.json();$('e').textContent=!d.abierto?'Proyector cerrado':d.negro?'Pantalla en negro':'En pantalla';$('b').setAttribute('aria-pressed',!!d.negro)
-if(d.n!==ver){ver=d.n;$('t').textContent=d.ahora||'Nada proyectado todavía';$('x').textContent=d.texto||'';$('x').scrollTop=0;$('q').hidden=!d.sigue;$('q').firstChild.textContent='Sigue: '+(d.sigue||'')}}
-catch{$('e').textContent='Sin conexión con la computadora'}}
-document.querySelectorAll('button').forEach(b=>b.onclick=async()=>{navigator.vibrate&&navigator.vibrate(15);try{await pedir('/tecla',{method:'POST',body:b.dataset.k})}catch{}setTimeout(leer,120)})
-;(async function ciclo(){await leer();setTimeout(ciclo,900)})()
-</script></html>`
-
-function crear({ alPulsar, clave }) {
+// `consultas`: funciones que el celular puede llamar; `alOrdenar`: lo demás lo atiende la ventana de la app
+function crear({ clave, dirApp, rutas, consultas, alOrdenar, guardarImagen, alConectar }) {
   let servidor = null
-  let estado = { n: 0, abierto: false }
   let error = null
+  const estado = {}
+  const celulares = new Set()
 
-  const autorizado = (req) => {
-    const dada = Buffer.from(String(req.headers['x-clave'] ?? ''))
-    const buena = Buffer.from(clave)
-    return dada.length === buena.length && timingSafeEqual(dada, buena)
+  const esClave = (dada) => {
+    const a = Buffer.from(String(dada ?? ''))
+    const b = Buffer.from(clave)
+    return a.length === b.length && timingSafeEqual(a, b)
+  }
+  const galleta = (req) => /(?:^|; )clave=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1]
+
+  const leerCuerpo = (req, maximo) => new Promise((resolve, reject) => {
+    const partes = []
+    let total = 0
+    req.on('data', d => {
+      total += d.length
+      if (total > maximo) { reject(new Error('Muy grande')); req.destroy() } else partes.push(d)
+    })
+    req.on('end', () => resolve(Buffer.concat(partes)))
+    req.on('error', reject)
+  })
+
+  async function enviarArchivo(res, raiz, relativa, cache) {
+    const archivo = path.join(raiz, relativa)
+    const tipo = TIPOS[path.extname(archivo).toLowerCase()]
+    if (!tipo || !archivo.startsWith(raiz + path.sep)) return responder(res, 404)
+    const datos = await fs.promises.readFile(archivo).catch(() => null)
+    if (!datos) return responder(res, 404)
+    responder(res, 200, datos, tipo, cache)
   }
 
-  const atender = (req, res) => {
-    const responder = (codigo, cuerpo = '', tipo = 'text/plain') => {
-      res.writeHead(codigo, { 'Content-Type': `${tipo}; charset=utf-8`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY' })
-      res.end(cuerpo)
-    }
-    if (req.method === 'GET' && req.url === '/') return responder(200, PAGINA, 'text/html')
-    if (!autorizado(req)) return responder(403)
-    if (req.method === 'GET' && req.url === '/estado') return responder(200, JSON.stringify(estado), 'application/json')
-    if (req.method !== 'POST' || req.url !== '/tecla') return responder(404)
-    let tecla = ''
-    req.on('data', d => { tecla += d; if (tecla.length > 20) req.destroy() })
-    req.on('end', () => {
-      if (!TECLAS.has(tecla)) return responder(400)
-      alPulsar(tecla)
-      responder(204)
+  function responder(res, codigo, cuerpo = '', tipo = 'text/plain', cache = 'no-store', extra = {}) {
+    res.writeHead(codigo, {
+      'Content-Type': tipo, 'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', ...extra
     })
+    res.end(cuerpo)
+  }
+  const json = (res, datos) => responder(res, 200, JSON.stringify(datos ?? null), 'application/json')
+
+  const emitir = (datos) => {
+    const texto = `data: ${JSON.stringify({ ...datos, ahora: Date.now() })}\n\n`
+    for (const c of celulares) c.write(texto)
+  }
+
+  function escuchar(req, res) {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' })
+    celulares.add(res)
+    res.write(`data: ${JSON.stringify({ ...estado, completo: true, ahora: Date.now() })}\n\n`)
+    alConectar(celulares.size)
+    res.on('close', () => {
+      celulares.delete(res)
+      alConectar(celulares.size)
+    })
+  }
+
+  async function atender(req, res) {
+    const ruta = decodeURIComponent(new URL(req.url, 'http://x').pathname)
+    if (req.method === 'GET') {
+      // El programa en sí no es secreto; los datos y las imágenes sí piden la clave
+      if (ruta === '/') return enviarArchivo(res, dirApp, 'movil.html', 'no-store')
+      if (ruta === '/app.webmanifest') return responder(res, 200, MANIFIESTO, 'application/manifest+json')
+      if (ruta === '/icono.png' || ruta.startsWith('/assets/')) return enviarArchivo(res, dirApp, ruta.slice(1), 'max-age=86400')
+      if (!esClave(galleta(req))) return responder(res, 403)
+      if (ruta === '/estado') return escuchar(req, res)
+      if (ruta.startsWith('/lamina/')) return enviarArchivo(res, rutas.laminas, ruta.slice(8), 'max-age=86400')
+      if (ruta.startsWith('/fondo/')) return enviarArchivo(res, rutas.fondos, ruta.slice(7), 'max-age=86400')
+      return responder(res, 404)
+    }
+    // Las órdenes llevan la clave en una cabecera: otra página web no puede mandarlas
+    if (req.method !== 'POST' || !esClave(req.headers['x-clave'])) return responder(res, 403)
+    if (ruta === '/entrar') {
+      return responder(res, 204, '', 'text/plain', 'no-store', { 'Set-Cookie': `clave=${clave}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict` })
+    }
+    if (ruta === '/imagen') {
+      const archivo = await guardarImagen(await leerCuerpo(req, 12 * MB))
+      return archivo ? json(res, archivo) : responder(res, 400)
+    }
+    const cuerpo = JSON.parse((await leerCuerpo(req, MB / 4)).toString('utf8'))
+    if (ruta === '/orden') {
+      if (typeof cuerpo?.accion !== 'string') return responder(res, 400)
+      alOrdenar(cuerpo)
+      return responder(res, 204)
+    }
+    if (ruta === '/datos') {
+      const fn = Object.hasOwn(consultas, cuerpo.canal) && consultas[cuerpo.canal]
+      return fn && Array.isArray(cuerpo.args) ? json(res, await fn(null, ...cuerpo.args)) : responder(res, 400)
+    }
+    responder(res, 404)
   }
 
   const info = () => {
     const ip = servidor && direccion()
-    return { activo: Boolean(servidor), error, url: ip ? `http://${ip}:${PUERTO}/#${clave}` : null }
+    return { activo: Boolean(servidor), error, conectados: celulares.size, url: ip ? `http://${ip}:${PUERTO}/#${clave}` : null }
   }
 
   const encender = () => new Promise(resolve => {
     if (servidor) return resolve(info())
     error = null
-    const s = http.createServer(atender)
+    const s = http.createServer((req, res) => {
+      atender(req, res).catch(() => { if (!res.headersSent) responder(res, 400); else res.end() })
+    })
     s.once('error', (e) => {
-      error = e.code === 'EADDRINUSE' ? 'Otro programa está usando la conexión que necesita el control.' : 'No se pudo activar el control.'
+      error = e.code === 'EADDRINUSE' ? 'Otro programa está usando la conexión que necesita el celular.' : 'No se pudo activar la conexión con el celular.'
       servidor = null
       resolve(info())
     })
@@ -92,7 +144,16 @@ function crear({ alPulsar, clave }) {
     return info()
   }
 
-  return { encender, apagar, info, poner: (e) => { estado = { ...e, n: estado.n + 1 } } }
+  // Sin noticias por un rato el celular se da cuenta de que perdió la conexión
+  setInterval(() => { if (celulares.size) emitir({}) }, 8000).unref()
+
+  return {
+    encender, apagar, info,
+    poner: ({ clave: parte, valor }) => {
+      estado[parte] = valor
+      if (celulares.size) emitir({ [parte]: valor })
+    }
+  }
 }
 
 module.exports = { crear, nuevaClave: () => randomBytes(9).toString('base64url') }

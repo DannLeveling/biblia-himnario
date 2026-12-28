@@ -1,6 +1,6 @@
 # Biblia e Himnario
 
-App de escritorio (Electron + React) para proyectar la Biblia y los 613 himnos, con listas para preparar el orden del culto, anuncios, cuenta regresiva y control desde el celular.
+App de escritorio (Electron + React) para proyectar la Biblia y los 613 himnos, con listas para preparar el orden del culto, anuncios, cuenta regresiva y una app para manejar todo desde el celular.
 
 | Comando | Para qué |
 |---|---|
@@ -29,8 +29,10 @@ Flechas o control de presentaciones: diapositiva anterior/siguiente. Espacio: re
 ## Pasar datos a otra computadora
 En Opciones, «Guardar copia» crea un archivo `.himnario` con los tiempos corregidos, las listas y los favoritos; «Abrir copia» lo importa en la otra. El botón «Enviar» de una lista guarda solo esa lista.
 
-## Control desde el celular
-Se activa en Opciones. Abre un servidor en el puerto 8642 de la red local; solo responde a quien tenga la clave del código QR.
+## App del celular
+El icono del celular, arriba a la derecha, muestra un código QR. Al escanearlo, el celular abre `movil.html` (código en `src/movil/`), que la propia PC entrega por el wifi en el puerto 8642; no hay que instalar nada. Desde ahí se manejan himnos, Biblia, culto, anuncios y proyector.
+
+`remoto.js` solo da datos a quien tenga la clave del código. Las órdenes llegan a la ventana de la app por `src/ordenes.js` (`useOrden` las atiende y `publicar` cuenta el estado).
 
 ## Versiones de la Biblia
 La app trae la Reina-Valera 1909 (dominio público). En Opciones se pueden agregar otras desde un JSON (`[{ "chapters": [["versículo", …]] }]`, 66 libros en orden) o un TXT en formato VPL. Usa solo textos con permiso.

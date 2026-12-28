@@ -32,25 +32,32 @@ const sql = (texto) => {
 const normalizar = (t) =>
   t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9ñ]+/g, ' ').trim()
 
+// Consultas que también puede hacer el celular
+const compartidas = {}
+const compartir = (canal, fn) => {
+  compartidas[canal] = fn
+  ipcMain.handle(canal, fn)
+}
+
 const leerConfig = (clave) => sql('SELECT valor FROM configuracion WHERE clave = ?').get(clave)?.valor ?? null
 const guardarConfig = (clave, valor, descripcion) => {
   sql('INSERT OR REPLACE INTO configuracion (clave, valor, descripcion) VALUES (?, ?, ?)').run(clave, valor, descripcion)
 }
 
 // ===================== BIBLIA =====================
-ipcMain.handle('biblia:libros', () => sql('SELECT * FROM libros ORDER BY orden').all())
+compartir('biblia:libros', () => sql('SELECT * FROM libros ORDER BY orden').all())
 
-ipcMain.handle('biblia:capitulos', (_, libroId) =>
+compartir('biblia:capitulos', (_, libroId) =>
   sql('SELECT * FROM capitulos WHERE libro_id = ? ORDER BY numero').all(libroId))
 
-ipcMain.handle('biblia:versiculos', (_, capituloId) => biblia.versiculos(capituloId))
+compartir('biblia:versiculos', (_, capituloId) => biblia.versiculos(capituloId))
 
 // Los nombres antiguos se igualan a los de hoy: Ephraim = Efraín, Nazareth = Nazaret, Ezechîas = Ezequías
 const plegar = (t) => normalizar(t.toLowerCase().replace(/ch(?=[îê])/g, 'qu').replace(/ch(?=[âôû])/g, 'c'))
   .replace(/ph/g, 'f').replace(/th/g, 't').replace(/m\b/g, 'n').replace(/bet lehen/g, 'belen')
 
 let indiceBiblia = null
-ipcMain.handle('biblia:buscar', (_, texto) => {
+compartir('biblia:buscar', (_, texto) => {
   const q = plegar(texto)
   if (q.length < 3) return { total: 0, filas: [] }
   indiceBiblia ??= biblia.todos().map(v => ({ ...v, norm: ` ${plegar(v.texto)}` }))
@@ -91,7 +98,7 @@ ipcMain.handle('biblia:importarVersion', async () => {
 })
 
 // ===================== HIMNARIO =====================
-ipcMain.handle('himnos:listar', () =>
+compartir('himnos:listar', () =>
   sql(`
     SELECT h.id, h.numero, h.titulo, h.tiempos_estado AS estado,
            h.categoria_id AS categoriaId, c.nombre AS categoria
@@ -99,7 +106,7 @@ ipcMain.handle('himnos:listar', () =>
     ORDER BY h.numero
   `).all())
 
-ipcMain.handle('himnos:abrir', (_, id) => ({
+compartir('himnos:abrir', (_, id) => ({
   ...sql(`
     SELECT h.id, h.numero, h.titulo, h.autor, h.tiempos_estado AS estado,
            c.nombre AS categoria
@@ -112,7 +119,7 @@ ipcMain.handle('himnos:abrir', (_, id) => ({
 
 // Índice de letras en memoria: se arma en la primera búsqueda
 let indiceLetras = null
-ipcMain.handle('himnos:buscarLetra', (_, texto) => {
+compartir('himnos:buscarLetra', (_, texto) => {
   const q = normalizar(texto)
   if (q.length < 3) return []
   indiceLetras ??= sql('SELECT himno_id, letra FROM estrofas ORDER BY himno_id, numero').all()
@@ -149,7 +156,7 @@ function anotar(registro) {
   sql("INSERT INTO historial (tipo, referencia_id, visto_en) VALUES (?, ?, datetime('now', 'localtime'))").run(tipo, id)
 }
 
-ipcMain.handle('marcas:himnos', () => ({
+compartir('marcas:himnos', () => ({
   favoritos: sql("SELECT referencia_id FROM favoritos WHERE tipo = 'himno'").pluck().all(),
   cantados: sql(`SELECT referencia_id AS id, MAX(visto_en) AS fecha, COUNT(*) AS veces
     FROM historial WHERE tipo = 'himno' GROUP BY referencia_id ORDER BY fecha DESC`).all()
@@ -158,12 +165,12 @@ const conCita = (tabla, extra, orden) => `
   SELECT v.id, v.numero AS desde, c.numero AS capitulo, c.libro_id AS libroId, ${extra}
   FROM ${tabla} x JOIN versiculos v ON v.id = x.referencia_id JOIN capitulos c ON c.id = v.capitulo_id
   WHERE x.tipo = 'versiculo' ${orden}`
-ipcMain.handle('marcas:biblia', () => ({
+compartir('marcas:biblia', () => ({
   favoritos: sql(conCita('favoritos', 'CAST(x.nota AS INTEGER) AS hasta', 'ORDER BY c.libro_id, c.numero, v.numero')).all(),
   leidos: sql(conCita('historial', 'MAX(x.visto_en) AS fecha', 'GROUP BY v.id ORDER BY fecha DESC LIMIT 60')).all()
 }))
 // `nota` guarda hasta qué versículo llega el pasaje
-ipcMain.handle('marcas:alternar', (_, tipo, id, nota = null) => {
+compartir('marcas:alternar', (_, tipo, id, nota = null) => {
   const borrado = sql('DELETE FROM favoritos WHERE tipo = ? AND referencia_id = ? AND nota IS ?').run(tipo, id, nota)
   if (!borrado.changes) sql('INSERT INTO favoritos (tipo, referencia_id, nota) VALUES (?, ?, ?)').run(tipo, id, nota)
 })
@@ -178,7 +185,7 @@ const listarFondos = async () =>
 
 ipcMain.handle('fondo:leer', () =>
   leerConfig('fondo_proyector'))
-ipcMain.handle('fondo:listar', listarFondos)
+compartir('fondo:listar', listarFondos)
 ipcMain.handle('fondo:usar', (_, fondo) => guardarConfig('fondo_proyector', fondo, 'Fondo de los versículos'))
 
 // Copia la imagen a fondos/, reducida si es enorme
@@ -376,7 +383,20 @@ ipcMain.on('proyector:tecla', (_, tecla) => avisar('proyector:tecla', tecla))
 function iniciarControl() {
   let clave = leerConfig('control_clave')
   if (!clave) guardarConfig('control_clave', clave = remoto.nuevaClave(), 'Clave del control desde el celular')
-  control = remoto.crear({ clave, alPulsar: (tecla) => avisar('proyector:tecla', tecla) })
+  control = remoto.crear({
+    clave, rutas, consultas: compartidas, dirApp: path.join(__dirname, 'dist'),
+    alOrdenar: (orden) => avisar('remoto:orden', orden),
+    alConectar: (n) => avisar('remoto:conectados', n),
+    guardarImagen: async (datos) => {
+      const img = nativeImage.createFromBuffer(datos)
+      if (img.isEmpty()) return null
+      const chica = img.getSize().width > ANCHO_MAX ? img.resize({ width: ANCHO_MAX, quality: 'good' }) : img
+      const nombre = `anuncio_${Date.now()}_0.jpg`
+      await fs.promises.mkdir(DIR_FONDOS, { recursive: true })
+      await fs.promises.writeFile(path.join(DIR_FONDOS, nombre), chica.toJPEG(86))
+      return nombre
+    }
+  })
   if (leerConfig('control_activo') === 'si') control.encender()
 }
 ipcMain.handle('remoto:info', () => control.info())
