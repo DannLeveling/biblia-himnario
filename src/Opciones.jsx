@@ -34,33 +34,51 @@ function Pantallas() {
   )
 }
 
+const FASES = {
+  abriendo: 'Preparando el código, tarda unos segundos.',
+  falla: 'No hay conexión a internet. Se sigue intentando; mientras tanto puedes usar «Mismo wifi».'
+}
+
 function Celular({ celulares }) {
   const [info, setInfo] = useState({})
-  useEffect(() => { window.remoto.info().then(setInfo) }, [])
+  const [porWifi, setPorWifi] = useState(false)
+  useEffect(() => { window.remoto.info().then(setInfo); return window.remoto.alCambiar(setInfo) }, [])
+  const url = porWifi ? info.url : info.internet?.url
   const qr = useMemo(() => {
-    if (!info.url) return null
+    if (!url) return null
     const q = qrcode(0, 'M')
-    q.addData(info.url)
+    q.addData(url)
     q.make()
     return q.createDataURL(5, 10)
-  }, [info.url])
+  }, [url])
+  const renovar = async () => {
+    if (window.confirm('Los celulares conectados quedarán fuera y tendrán que escanear el código nuevo. ¿Cambiar el código?')) setInfo(await window.remoto.renovar())
+  }
   return (
     <section>
       <h2>Usar el celular</h2>
       <label className="visor-opcion">
         <input type="checkbox" checked={Boolean(info.activo)} onChange={async e => setInfo(await window.remoto.activar(e.target.checked))} />
-        <span>Permitir que el celular maneje la app<small>El celular debe estar en el mismo wifi que esta computadora.</small></span>
+        <span>Permitir que el celular maneje la app<small>Funciona desde cualquier red, también con datos móviles. Esta computadora necesita internet.</small></span>
       </label>
       {info.error && <p className="nota error">{info.error}</p>}
-      {info.activo && !info.url && <p className="nota">Esta computadora no está conectada a ninguna red.</p>}
-      {qr && (
+      {info.activo && (
+        <div className="grupo" role="group" aria-label="Forma de conectar">
+          <button className="btn" aria-pressed={!porWifi} onClick={() => setPorWifi(false)}>Cualquier red</button>
+          <button className="btn" aria-pressed={porWifi} onClick={() => setPorWifi(true)}>Mismo wifi, sin internet</button>
+        </div>
+      )}
+      {info.activo && !url && <p className="nota">{porWifi ? 'Esta computadora no está conectada a ninguna red.' : FASES[info.internet?.fase]}</p>}
+      {info.activo && qr && (
         <div className="qr">
           <img src={qr} alt="Código para abrir el control en el celular" />
           <div>
             <p><strong>{celulares ? `${celulares} ${celulares === 1 ? 'celular conectado' : 'celulares conectados'}` : 'Escanéalo con la cámara del celular.'}</strong></p>
-            <p>Para tenerlo como una app, en el menú del navegador elige «Agregar a pantalla de inicio».</p>
-            <p className="suave">Si Windows pregunta, permite el acceso en redes privadas. Quien tenga este código puede manejar todo.</p>
-            <code>{info.url}</code>
+            {!porWifi && info.internet.fase === 'cortado' && <p>Se cortó el internet. Se vuelve a conectar sola.</p>}
+            <p>{porWifi ? 'Si Windows pregunta, permite el acceso en redes privadas.' : 'Este código cambia cada vez que se abre la app: escanéalo de nuevo en cada culto.'}</p>
+            <p className="suave">Quien tenga el código puede manejar todo. Compártelo solo con los encargados.</p>
+            <button className="btn" onClick={renovar}>Cambiar el código</button>
+            <code>{url}</code>
           </div>
         </div>
       )}

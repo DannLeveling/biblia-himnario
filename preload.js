@@ -58,6 +58,8 @@ contextBridge.exposeInMainWorld('copia', {
 contextBridge.exposeInMainWorld('remoto', {
   info: llamar('remoto:info'),
   activar: llamar('remoto:activar'),
+  renovar: llamar('remoto:renovar'),
+  alCambiar: escuchar('remoto:info'),
   estado: (datos) => ipcRenderer.send('remoto:estado', datos),
   alRecibir: escuchar('remoto:orden'),
   alConectar: escuchar('remoto:conectados')

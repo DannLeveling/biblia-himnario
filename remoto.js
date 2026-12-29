@@ -1,4 +1,4 @@
-// App del celular: la PC la entrega por el wifi de la iglesia y recibe sus órdenes. Apagado hasta activarlo en Opciones
+// App del celular: la PC la entrega, por el wifi o por internet, y recibe sus órdenes. Apagado hasta activarlo en Opciones
 const http = require('http')
 const os = require('os')
 const path = require('path')
@@ -6,6 +6,7 @@ const fs = require('fs')
 const { randomBytes, timingSafeEqual } = require('crypto')
 
 const PUERTO = 8642
+const ESPERA = 10000
 const MB = 1024 * 1024
 const VIRTUAL = /vethernet|virtual|vmware|wsl|docker|loopback|bluetooth|vpn|tailscale|zerotier/i
 const TIPOS = {
@@ -27,11 +28,16 @@ const direccion = () => {
 }
 
 // `consultas`: funciones que el celular puede llamar; `alOrdenar`: lo demás lo atiende la ventana de la app
-function crear({ clave, dirApp, rutas, consultas, alOrdenar, guardarImagen, alConectar }) {
+function crear({ clave: inicial, dirApp, rutas, consultas, alOrdenar, guardarImagen, alConectar }) {
+  let clave = inicial
   let servidor = null
   let error = null
-  const estado = {}
-  const celulares = new Set()
+  let version = 0
+  let aviso = null
+  const arranque = randomBytes(4).toString('hex')
+  const estado = {} // parte: { valor, version }
+  const esperas = new Set()
+  const celulares = new Map()
 
   const esClave = (dada) => {
     const a = Buffer.from(String(dada ?? ''))
@@ -68,39 +74,60 @@ function crear({ clave, dirApp, rutas, consultas, alOrdenar, guardarImagen, alCo
   }
   const json = (res, datos) => responder(res, 200, JSON.stringify(datos ?? null), 'application/json')
 
-  const emitir = (datos) => {
-    const texto = `data: ${JSON.stringify({ ...datos, ahora: Date.now() })}\n\n`
-    for (const c of celulares) c.write(texto)
+  // El celular pregunta "¿qué cambió desde N?" y la respuesta espera hasta que haya algo nuevo.
+  // Así funciona también por internet, donde el puente retiene los avisos en vivo (SSE)
+  const novedades = (desde) => {
+    const completo = !desde.startsWith(`${arranque}-`)
+    const numero = completo ? 0 : Number(desde.slice(arranque.length + 1))
+    const partes = Object.entries(estado).filter(([, p]) => p.version > numero)
+    return { hay: completo || partes.length > 0, completo, partes: Object.fromEntries(partes.map(([k, p]) => [k, p.valor])) }
   }
-
-  function escuchar(req, res) {
-    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' })
-    celulares.add(res)
-    res.write(`data: ${JSON.stringify({ ...estado, completo: true, ahora: Date.now() })}\n\n`)
-    alConectar(celulares.size)
+  function contestar(espera) {
+    esperas.delete(espera)
+    clearTimeout(espera.limite)
+    const { completo, partes } = novedades(espera.desde)
+    json(espera.res, { v: `${arranque}-${version}`, ahora: Date.now(), completo, partes })
+  }
+  // Un celular cuenta como conectado mientras siga preguntando
+  function presente(id, ms) {
+    const antes = celulares.size
+    clearTimeout(celulares.get(id))
+    celulares.set(id, setTimeout(() => { celulares.delete(id); alConectar(celulares.size) }, ms))
+    if (celulares.size !== antes) alConectar(celulares.size)
+  }
+  function escuchar(req, res, busqueda) {
+    const id = (busqueda.get('id') ?? '').slice(0, 40)
+    const espera = { res, desde: busqueda.get('v') ?? '' }
+    presente(id, ESPERA + 8000)
     res.on('close', () => {
-      celulares.delete(res)
-      alConectar(celulares.size)
+      esperas.delete(espera)
+      clearTimeout(espera.limite)
+      if (celulares.has(id)) presente(id, 8000)
     })
+    if (novedades(espera.desde).hay) return contestar(espera)
+    espera.limite = setTimeout(contestar, ESPERA, espera)
+    esperas.add(espera)
   }
 
   async function atender(req, res) {
-    const ruta = decodeURIComponent(new URL(req.url, 'http://x').pathname)
+    const { pathname, searchParams } = new URL(req.url, 'http://x')
+    const ruta = decodeURIComponent(pathname)
     if (req.method === 'GET') {
       // El programa en sí no es secreto; los datos y las imágenes sí piden la clave
       if (ruta === '/') return enviarArchivo(res, dirApp, 'movil.html', 'no-store')
       if (ruta === '/app.webmanifest') return responder(res, 200, MANIFIESTO, 'application/manifest+json')
       if (ruta === '/icono.png' || ruta.startsWith('/assets/')) return enviarArchivo(res, dirApp, ruta.slice(1), 'max-age=86400')
       if (!esClave(galleta(req))) return responder(res, 403)
-      if (ruta === '/estado') return escuchar(req, res)
-      if (ruta.startsWith('/lamina/')) return enviarArchivo(res, rutas.laminas, ruta.slice(8), 'max-age=86400')
-      if (ruta.startsWith('/fondo/')) return enviarArchivo(res, rutas.fondos, ruta.slice(7), 'max-age=86400')
+      if (ruta === '/estado') return escuchar(req, res, searchParams)
+      if (ruta.startsWith('/lamina/')) return enviarArchivo(res, rutas.laminas, ruta.slice(8), 'private, max-age=86400')
+      if (ruta.startsWith('/fondo/')) return enviarArchivo(res, rutas.fondos, ruta.slice(7), 'private, max-age=86400')
       return responder(res, 404)
     }
     // Las órdenes llevan la clave en una cabecera: otra página web no puede mandarlas
     if (req.method !== 'POST' || !esClave(req.headers['x-clave'])) return responder(res, 403)
     if (ruta === '/entrar') {
-      return responder(res, 204, '', 'text/plain', 'no-store', { 'Set-Cookie': `clave=${clave}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict` })
+      const segura = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''
+      return responder(res, 204, '', 'text/plain', 'no-store', { 'Set-Cookie': `clave=${clave}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict${segura}` })
     }
     if (ruta === '/imagen') {
       const archivo = await guardarImagen(await leerCuerpo(req, 12 * MB))
@@ -121,7 +148,7 @@ function crear({ clave, dirApp, rutas, consultas, alOrdenar, guardarImagen, alCo
 
   const info = () => {
     const ip = servidor && direccion()
-    return { activo: Boolean(servidor), error, conectados: celulares.size, url: ip ? `http://${ip}:${PUERTO}/#${clave}` : null }
+    return { activo: Boolean(servidor), error, conectados: celulares.size, clave: `#${clave}`, url: ip ? `http://${ip}:${PUERTO}/#${clave}` : null }
   }
 
   const encender = () => new Promise(resolve => {
@@ -144,16 +171,19 @@ function crear({ clave, dirApp, rutas, consultas, alOrdenar, guardarImagen, alCo
     return info()
   }
 
-  // Sin noticias por un rato el celular se da cuenta de que perdió la conexión
-  setInterval(() => { if (celulares.size) emitir({}) }, 8000).unref()
-
   return {
     encender, apagar, info,
+    // Con otra clave, los celulares de antes quedan fuera
+    cambiarClave: (nueva) => {
+      clave = nueva
+      for (const e of [...esperas]) e.res.destroy()
+    },
     poner: ({ clave: parte, valor }) => {
-      estado[parte] = valor
-      if (celulares.size) emitir({ [parte]: valor })
+      estado[parte] = { valor, version: ++version }
+      // Los cambios que llegan juntos salen en una sola respuesta
+      aviso ??= setTimeout(() => { aviso = null; [...esperas].forEach(contestar) }, 25)
     }
   }
 }
 
-module.exports = { crear, nuevaClave: () => randomBytes(9).toString('base64url') }
+module.exports = { PUERTO, crear, nuevaClave: () => randomBytes(9).toString('base64url') }

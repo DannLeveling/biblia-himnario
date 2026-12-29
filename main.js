@@ -8,6 +8,7 @@ const actualizar = require('./actualizar')
 const biblias = require('./biblias')
 const copia = require('./copia')
 const remoto = require('./remoto')
+const internet = require('./internet')
 
 const DEV_URL = process.env.APP_DEV_URL // solo lo define "npm run dev"
 const DIR_FONDOS = rutas.fondos
@@ -17,6 +18,7 @@ let db = null
 let biblia = null
 let copias = null
 let control = null
+let puente = null
 
 let ventana = null
 let proyector = null
@@ -397,11 +399,32 @@ function iniciarControl() {
       return nombre
     }
   })
-  if (leerConfig('control_activo') === 'si') control.encender()
+  puente = internet.crear({
+    programa: app.isPackaged ? path.join(process.resourcesPath, 'cloudflared.exe') : path.join(__dirname, 'puente', 'cloudflared.exe'),
+    puerto: remoto.PUERTO, alCambiar: () => avisar('remoto:info', infoControl())
+  })
+  if (leerConfig('control_activo') === 'si') encenderControl()
 }
-ipcMain.handle('remoto:info', () => control.info())
+// La clave va después del #: el navegador no la manda al pedir la página
+function infoControl() {
+  const { fase, url } = puente.info()
+  const local = control.info()
+  return { ...local, internet: { fase, url: url && `${url}/${local.clave}` } }
+}
+async function encenderControl() {
+  if ((await control.encender()).activo) puente.encender()
+  return infoControl()
+}
+ipcMain.handle('remoto:info', infoControl)
+ipcMain.handle('remoto:renovar', () => {
+  const clave = remoto.nuevaClave()
+  guardarConfig('control_clave', clave, 'Clave del control desde el celular')
+  control.cambiarClave(clave)
+  return infoControl()
+})
 ipcMain.handle('remoto:activar', async (_, si) => {
-  const r = si ? await control.encender() : control.apagar()
+  if (!si) { puente.apagar(); control.apagar() }
+  const r = si ? await encenderControl() : infoControl()
   guardarConfig('control_activo', r.activo ? 'si' : 'no', 'Encender el control del celular al abrir la app')
   return r
 })
@@ -488,5 +511,5 @@ if (!app.requestSingleInstanceLock()) {
     crearVentana()
   })
   app.on('window-all-closed', () => { if (listo) app.quit() })
-  app.on('quit', () => db?.close())
+  app.on('quit', () => { puente?.apagar(); db?.close() })
 }

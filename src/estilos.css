@@ -310,7 +310,7 @@ kbd {
 .opciones .visor-opcion { padding: 0; }
 .qr { display: flex; gap: 20px; align-items: center; }
 .qr img { width: 190px; height: 190px; border-radius: 8px; image-rendering: pixelated; }
-.qr div { display: grid; gap: 8px; }
+.qr div { display: grid; gap: 8px; justify-items: start; }
 .qr code { user-select: text; overflow-wrap: anywhere; color: var(--oro); }
 .revision { display: grid; gap: 10px; padding: 14px 16px; border-radius: 10px; background: var(--alto); }
 

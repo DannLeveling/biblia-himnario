@@ -27,40 +27,39 @@ const enviar = async (ruta, cuerpo) => {
   return r
 }
 
-let canal = null
+const id = Math.random().toString(36).slice(2)
+let turno = null // corta la pregunta en curso al volver a conectar
 let ultima = 0
 let reintento = null
 
+// Pregunta a la PC qué cambió; ella contesta apenas hay algo nuevo, o a los 10 segundos
 async function conectar() {
   clearTimeout(reintento)
-  canal?.close()
+  turno?.abort()
+  const mio = turno = new AbortController()
+  let v = ''
   try {
     await enviar('/entrar')
+    while (turno === mio) {
+      const limite = setTimeout(() => mio.abort(), 18000)
+      const r = await fetch(`/estado?id=${id}&v=${v}`, { signal: mio.signal, cache: 'no-store' }).finally(() => clearTimeout(limite))
+      if (!r.ok) throw new Error(r.status)
+      const { ahora, completo, partes, v: nueva } = await r.json()
+      if (turno !== mio) return
+      v = nueva
+      ultima = Date.now()
+      if (partes.himno) partes.himno.recibido = ultima
+      cambiar({ ...partes, red: 'lista', desfase: ahora - ultima, ...(completo && { sesion: ultima }) })
+    }
   } catch (e) {
+    if (turno !== mio) return
     if (e.message === '403') return cambiar({ red: 'clave' })
     cambiar({ red: 'perdida' })
-    reintento = setTimeout(conectar, 1500)
-    return
-  }
-  ultima = Date.now()
-  canal = new EventSource('/estado')
-  canal.onmessage = ({ data }) => {
-    const { ahora, completo, ...partes } = JSON.parse(data)
-    ultima = Date.now()
-    if (partes.himno) partes.himno.recibido = ultima
-    cambiar({ ...partes, red: 'lista', desfase: ahora - ultima, ...(completo && { sesion: ultima }) })
-  }
-  canal.onerror = () => {
-    canal.close()
-    cambiar({ red: 'perdida' })
-    clearTimeout(reintento)
     reintento = setTimeout(conectar, 1500)
   }
 }
 conectar()
 
-// La PC avisa cada 8 segundos que sigue ahí
-setInterval(() => { if (estado.red === 'lista' && Date.now() - ultima > 20000) conectar() }, 4000)
 // Al desbloquear el celular la conexión suele estar cortada
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && estado.red !== 'clave' && Date.now() - ultima > 4000) conectar()

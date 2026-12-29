@@ -29,6 +29,7 @@ laminas
 database
 fondos
 instalador
+puente
 *.db
 *.db-*
 *.mp3

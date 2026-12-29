@@ -30,7 +30,7 @@ Flechas o control de presentaciones: diapositiva anterior/siguiente. Espacio: re
 En Opciones, «Guardar copia» crea un archivo `.himnario` con los tiempos corregidos, las listas y los favoritos; «Abrir copia» lo importa en la otra. El botón «Enviar» de una lista guarda solo esa lista.
 
 ## App del celular
-El icono del celular, arriba a la derecha, muestra un código QR. Al escanearlo, el celular abre `movil.html` (código en `src/movil/`), que la propia PC entrega por el wifi en el puerto 8642; no hay que instalar nada. Desde ahí se manejan himnos, Biblia, culto, anuncios y proyector.
+El icono del celular, arriba a la derecha, muestra un código QR. Al escanearlo, el celular abre `movil.html` (código en `src/movil/`), que entrega la propia PC (puerto 8642); no hay que instalar nada. Funciona desde cualquier red con un túnel gratuito de Cloudflare (`internet.js`), cuya dirección cambia cada vez que se abre la app, o por el mismo wifi si no hay internet. Antes de generar el instalador, `puente/` debe tener [cloudflared.exe](https://github.com/cloudflare/cloudflared/releases) (la versión windows-amd64) y su licencia. Desde ahí se manejan himnos, Biblia, culto, anuncios y proyector.
 
 `remoto.js` solo da datos a quien tenga la clave del código. Las órdenes llegan a la ventana de la app por `src/ordenes.js` (`useOrden` las atiende y `publicar` cuenta el estado).
 
