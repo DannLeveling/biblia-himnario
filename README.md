@@ -1,6 +1,6 @@
 # Biblia e Himnario
 
-App de escritorio (Electron + React) para proyectar la Biblia y los 613 himnos, con listas para preparar el orden del culto, anuncios, cuenta regresiva y una app para manejar todo desde el celular.
+App de escritorio (Electron + React) para proyectar la Biblia y los 613 himnos, con listas para preparar el orden del culto, videos, anuncios, cuenta regresiva y una app para manejar todo desde el celular.
 
 | Comando | Para qué |
 |---|---|
@@ -34,6 +34,12 @@ El icono del celular, arriba a la derecha, muestra un código QR. Al escanearlo,
 
 `remoto.js` solo da datos a quien tenga la clave del código. Las órdenes llegan a la ventana de la app por `src/ordenes.js` (`useOrden` las atiende y `publicar` cuenta el estado).
 
+## Videos
+La sección Videos (`videos.js`, `src/Videos.jsx`, `src/VideoProyectado.jsx`) proyecta YouTube y archivos propios; los controles solo están en la ventana principal y en el celular.
+- **Probad y Ved** se descarga solo de la página oficial de adventistas.org, donde cada archivo trae su fecha, y se borra al pasar el sábado.
+- **Adoración Infantil** se encuentra por el canal de YouTube y se ve por internet; se puede usar un archivo propio, que también se borra al pasar el sábado.
+- YouTube no se descarga: se usa su reproductor oficial.
+
 ## Versiones de la Biblia
 La app trae la Reina-Valera 1909 (dominio público). En Opciones se pueden agregar otras desde un JSON (`[{ "chapters": [["versículo", …]] }]`, 66 libros en orden) o un TXT en formato VPL. Usa solo textos con permiso.
 
@@ -42,5 +48,6 @@ La app trae la Reina-Valera 1909 (dominio público). En Opciones se pueden agreg
 - `laminas/NNN_MM.webp`: diapositivas de cada himno, sacadas del PowerPoint
 - `database/iglesia.db`: Biblia, letras (para buscar) y tiempos de cada lámina (tabla `laminas`)
 - `fondos/`: imágenes de fondo de la Biblia
+- `videos/`: videos descargados o agregados
 
 Los tiempos se guardan sobre la versión cantada; `audio_pistas.desfase` corrige las otras dos.

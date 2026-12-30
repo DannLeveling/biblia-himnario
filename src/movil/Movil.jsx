@@ -7,10 +7,11 @@ import Biblia from './Biblia.jsx'
 import Culto from './Culto.jsx'
 import Himnos from './Himnos.jsx'
 import Mando from './Mando.jsx'
+import Videos from './Videos.jsx'
 import { datos, usePC } from './conexion.js'
 import './movil.css'
 
-const SECCIONES = [['culto', 'Culto', 'culto'], ['himnos', 'Himnos', 'himno'], ['biblia', 'Biblia', 'biblia'], ['anuncios', 'Anuncios', 'letra']]
+const SECCIONES = [['culto', 'Culto', 'culto'], ['himnos', 'Himnos', 'himno'], ['biblia', 'Biblia', 'biblia'], ['videos', 'Videos', 'video'], ['anuncios', 'Anuncios', 'letra']]
 
 const pantallaCompleta = async () => {
   if (document.fullscreenElement) return document.exitFullscreen()
@@ -39,6 +40,7 @@ export default function Movil() {
   const irALoProyectado = () => {
     const tipo = pc.pantalla.escena?.tipo
     if (tipo === 'versiculos') ir('biblia')
+    else if (tipo === 'video') ir('videos')
     else if (tipo === 'lamina' && pc.himno?.activa) { setAbierto(pc.himno.id); ir('himnos') } else ir('culto')
   }
 
@@ -69,6 +71,7 @@ export default function Movil() {
         <div hidden={seccion !== 'culto'} className="vista"><Culto pc={pc} ir={ir} /></div>
         <div hidden={seccion !== 'himnos'} className="vista"><Himnos pc={pc} himnos={himnos} abierto={abierto} abrir={setAbierto} /></div>
         <div hidden={seccion !== 'biblia'} className="vista"><Biblia pc={pc} libros={libros} /></div>
+        <div hidden={seccion !== 'videos'} className="vista"><Videos pc={pc} /></div>
         <div hidden={seccion !== 'anuncios'} className="vista"><Anuncios /></div>
       </main>
 

@@ -9,6 +9,7 @@ const biblias = require('./biblias')
 const copia = require('./copia')
 const remoto = require('./remoto')
 const internet = require('./internet')
+const videos = require('./videos')
 
 const DEV_URL = process.env.APP_DEV_URL // solo lo define "npm run dev"
 const DIR_FONDOS = rutas.fondos
@@ -19,10 +20,12 @@ let biblia = null
 let copias = null
 let control = null
 let puente = null
+let video = null
 const PUENTE = 'https://himnario-iglesia.pages.dev'
 
 let ventana = null
 let proyector = null
+let buscador = null // ventana de YouTube para elegir videos
 let escena = { tipo: 'negro' } // lo último enviado: el proyector lo pide al abrir
 
 // Las consultas se preparan una sola vez y se reutilizan
@@ -351,7 +354,7 @@ function abrirProyector() {
     frame: false,
     backgroundColor: '#000000',
     title: 'Proyector',
-    webPreferences: preferencias
+    webPreferences: { ...preferencias, autoplayPolicy: 'no-user-gesture-required' } // los videos empiezan solos
   })
   proyector.once('ready-to-show', () => {
     if (!proyector) return
@@ -362,9 +365,11 @@ function abrirProyector() {
   })
   proyector.on('closed', () => {
     proyector = null
+    cederInternet()
     avisar('proyector:estado', false)
   })
   cargar(proyector, 'proyector')
+  cederInternet()
   avisar('proyector:estado', true)
   anotar(escena.registro)
 }
@@ -375,12 +380,71 @@ ipcMain.handle('proyector:abierto', () => Boolean(proyector))
 ipcMain.handle('proyector:escena', () => escena)
 ipcMain.on('proyector:enviar', (_, datos) => {
   escena = datos
+  cederInternet()
   if (!proyector) return
   proyector.webContents.send('proyector:datos', datos)
   anotar(datos.registro)
 })
 // Con una sola pantalla el proyector tapa los controles: sus teclas se reenvían
 ipcMain.on('proyector:tecla', (_, tecla) => avisar('proyector:tecla', tecla))
+
+// Los controles del video están en la ventana principal; el proyector solo obedece y cuenta por dónde va
+ipcMain.on('proyector:video', (_, orden) => proyector?.webContents.send('proyector:video', orden))
+ipcMain.on('proyector:video-estado', (_, estado) => avisar('proyector:video-estado', estado))
+
+// ===================== VIDEOS =====================
+const cederInternet = () => video.ceder(Boolean(buscador || (proyector && escena.youtube)))
+compartir('videos:estado', () => video.estado())
+ipcMain.handle('videos:revisar', () => video.revisar())
+ipcMain.handle('videos:consultar', (_, texto) => video.consultar(texto))
+ipcMain.handle('videos:guardar', (_, texto) => video.guardar(texto))
+ipcMain.handle('videos:quitarGuardado', (_, id) => video.quitarGuardado(id))
+ipcMain.handle('videos:auto', (_, si) => video.ponerAuto(si))
+ipcMain.handle('videos:caducar', (_, archivo, si) => video.caducar(archivo, si))
+ipcMain.handle('videos:agregar', async (_, serie = null) => {
+  const r = await dialog.showOpenDialog(ventana, {
+    title: 'Agregar un video', properties: ['openFile'], filters: [{ name: 'Videos', extensions: videos.EXTENSIONES }]
+  })
+  return r.canceled ? null : video.agregar(r.filePaths[0], serie)
+})
+ipcMain.handle('videos:quitarArchivo', async (_, archivo) => {
+  const ruta = video.rutaDe(archivo)
+  if (!ruta) return true
+  const fuera = await shell.trashItem(ruta).then(() => true, () => !fs.existsSync(ruta))
+  if (fuera) video.olvidar(archivo)
+  return fuera
+})
+
+// YouTube en una ventana aparte, solo para buscar: al tocar un video se cierra y pasa a la app
+ipcMain.handle('videos:buscar', (_, texto = '') => {
+  const url = texto ? `https://www.youtube.com/results?search_query=${encodeURIComponent(texto)}` : 'https://www.youtube.com/'
+  if (buscador) { buscador.loadURL(url).catch(() => {}); return buscador.focus() }
+  const b = ventana.getBounds()
+  buscador = new BrowserWindow({
+    x: b.x + 40, y: b.y + 40, width: Math.max(900, b.width - 80), height: Math.max(560, b.height - 80), parent: ventana,
+    title: 'Elige un video de YouTube', backgroundColor: '#0f0f0f', minimizable: false,
+    webPreferences: { partition: 'persist:youtube', contextIsolation: true, nodeIntegration: false, sandbox: true }
+  })
+  const { webContents } = buscador
+  webContents.setAudioMuted(true) // que no se oiga en el culto
+  webContents.session.setPermissionRequestHandler((_w, _p, responder) => responder(false))
+  buscador.on('page-title-updated', e => e.preventDefault())
+  cederInternet()
+  buscador.on('closed', () => { buscador = null; cederInternet() })
+  const elegir = (destino) => {
+    const id = videos.leerId(destino)
+    if (!id || !buscador) return false
+    avisar('videos:elegido', id)
+    buscador.destroy()
+    return true
+  }
+  webContents.on('will-navigate', (e) => {
+    if (elegir(e.url) || !/^https:\/\/([\w-]+\.)*(youtube|google)\.[a-z.]+\//.test(e.url)) e.preventDefault()
+  })
+  webContents.on('did-navigate-in-page', (_e, destino) => elegir(destino))
+  webContents.setWindowOpenHandler(({ url: destino }) => { elegir(destino); return { action: 'deny' } })
+  buscador.loadURL(url).catch(() => {})
+})
 
 // ===================== CONTROL DESDE EL CELULAR =====================
 function iniciarControl() {
@@ -453,19 +517,20 @@ function crearVentana() {
   cargar(ventana, '')
 }
 
-// ===================== ARCHIVOS (media://audio/, media://lamina/ y media://fondo/) =====================
+// ===================== ARCHIVOS (media://audio/, lamina/, fondo/ y video/) =====================
 protocol.registerSchemesAsPrivileged([
   { scheme: 'media', privileges: { secure: true, standard: true, stream: true, supportFetchAPI: true } }
 ])
 
 const TIPOS = {
-  '.mp3': 'audio/mpeg', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp'
+  '.mp3': 'audio/mpeg', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp',
+  '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.webm': 'video/webm'
 }
 
 // Entrega el archivo por partes (Range): saltar de estrofa no obliga a leerlo entero
 async function servirArchivo(req) {
   const url = new URL(req.url)
-  const raiz = { audio: rutas.audio, lamina: rutas.laminas, fondo: rutas.fondos }[url.hostname]
+  const raiz = { audio: rutas.audio, lamina: rutas.laminas, fondo: rutas.fondos, video: rutas.videos }[url.hostname]
   if (!raiz) return new Response(null, { status: 404 })
   const archivo = path.join(raiz, decodeURIComponent(url.pathname))
   if (!archivo.startsWith(raiz + path.sep)) return new Response(null, { status: 403 })
@@ -507,6 +572,11 @@ if (!app.requestSingleInstanceLock()) {
     db.pragma('journal_mode = WAL')
     biblia = biblias.crear(db)
     copias = copia.crear(db, rutas)
+    video = videos.crear({
+      dir: rutas.videos, avisar: (e) => avisar('videos:estado', e),
+      leer: () => leerConfig('videos'), guardar: (v) => { if (db.open) guardarConfig('videos', v, 'Videos guardados y descargados') }
+    })
+    video.iniciar()
     iniciarControl()
     limpiarAnuncios()
     actualizar.iniciar(avisar)

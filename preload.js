@@ -65,6 +65,25 @@ contextBridge.exposeInMainWorld('remoto', {
   alConectar: escuchar('remoto:conectados')
 })
 
+contextBridge.exposeInMainWorld('videos', {
+  estado: llamar('videos:estado'),
+  revisar: llamar('videos:revisar'),
+  consultar: llamar('videos:consultar'),
+  guardar: llamar('videos:guardar'),
+  quitarGuardado: llamar('videos:quitarGuardado'),
+  auto: llamar('videos:auto'),
+  agregar: llamar('videos:agregar'),
+  caducar: llamar('videos:caducar'),
+  quitarArchivo: llamar('videos:quitarArchivo'),
+  buscar: llamar('videos:buscar'),
+  alElegir: escuchar('videos:elegido'),
+  alCambiar: escuchar('videos:estado'),
+  mandar: (orden) => ipcRenderer.send('proyector:video', orden),
+  alMandar: escuchar('proyector:video'),
+  contar: (estado) => ipcRenderer.send('proyector:video-estado', estado),
+  alContar: escuchar('proyector:video-estado')
+})
+
 contextBridge.exposeInMainWorld('app', {
   version: llamar('app:version'),
   actualizar: llamar('app:actualizar'),

@@ -4,6 +4,7 @@ import Anuncio from './Anuncio.jsx'
 import Biblia from './Biblia.jsx'
 import Culto from './Culto.jsx'
 import Himnario from './Himnario.jsx'
+import Videos from './Videos.jsx'
 import Opciones from './Opciones.jsx'
 import { esAnuncio, itemCuenta, itemImagen, itemTexto } from './anuncios.js'
 import {
@@ -12,9 +13,10 @@ import {
 import { publicar, useOrden } from './ordenes.js'
 import { abrirProyector, alternarNegro, cerrarProyector, usePantalla } from './pantalla.js'
 import { estaEditando } from './util.js'
+import { itemVideo, useVideo } from './video.js'
 import './estilos.css'
 
-const SECCIONES = [['himnario', 'Himnario', 'himno'], ['biblia', 'Biblia', 'biblia'], ['culto', 'Culto', 'culto']]
+const SECCIONES = [['himnario', 'Himnario', 'himno'], ['biblia', 'Biblia', 'biblia'], ['videos', 'Videos', 'video'], ['culto', 'Culto', 'culto']]
 
 function descripcion({ escena, negro }) {
   if (negro) return 'Pantalla en negro'
@@ -31,12 +33,13 @@ export default function App() {
   const [celulares, setCelulares] = useState(0)
   const [versiones, setVersiones] = useState({ activa: 0, versiones: [] })
   const culto = useCulto()
+  const { vivo } = useVideo()
   const { orden } = culto
   const manejadorRef = useRef(null) // teclas de la sección visible
 
   // En Culto, su lista reemplaza al panel izquierdo y al lado se ve el himno o el pasaje abierto
   const enCulto = seccion === 'culto'
-  const vista = !enCulto ? seccion : { himno: 'himnario', pasaje: 'biblia' }[orden?.item.tipo]
+  const vista = !enCulto ? seccion : { himno: 'himnario', pasaje: 'biblia', video: 'videos' }[orden?.item.tipo]
   const anuncio = enCulto && esAnuncio(orden?.item.tipo)
   const ordenDe = (tipo) => {
     const o = enCulto ? orden : remota
@@ -110,10 +113,16 @@ export default function App() {
     pasaje: () => itemPasaje({ id: d.libroId, nombre: d.nombre }, d.capitulo, d.desde, d.hasta),
     texto: () => ({ ...itemTexto(d.titulo), texto: d.texto, ...(d.fondo && { fondo: d.fondo }) }),
     cuenta: () => ({ ...itemCuenta(), minutos: d.minutos, musica: d.musica }),
+    video: () => ({ ...d.item, tipo: 'video' }),
     imagen: () => itemImagen(d.imagen, (listaActual(culto)?.items.filter(i => i.tipo === 'imagen').length ?? 0) + 1)
   })[que]()
   useOrden('himno', ({ id, modo, lamina }) => pedir({ tipo: 'himno', himnoId: id, modo, lamina }, 'himnario'))
   useOrden('pasaje', (p) => pedir({ tipo: 'pasaje', ...p }, 'biblia'))
+  useOrden('video', ({ item }) => pedir({ ...item, tipo: 'video' }, 'videos'))
+  useOrden('video-enlace', async ({ texto }) => {
+    const v = await window.videos.guardar(texto)
+    if (!v.error) pedir(itemVideo(v), 'videos')
+  })
   useOrden('mover-pantalla', ({ paso }) => manejadorRef.current?.(paso > 0 ? 'ArrowRight' : 'ArrowLeft'))
   useOrden('proyector', ({ abrir }) => (abrir ? abrirProyector() : cerrarProyector()))
   useOrden('negro', alternarNegro)
@@ -144,7 +153,7 @@ export default function App() {
 
         <div className="al-aire" data-activo={pantalla.abierto && !pantalla.negro && Boolean(pantalla.escena)}>
           <span className="luz" />
-          <span className="recorte">{pantalla.abierto ? descripcion(pantalla) : 'Proyector cerrado'}</span>
+          <span className="recorte">{pantalla.abierto ? `${descripcion(pantalla)}${vivo?.fase === 'pausa' && !pantalla.negro ? ' (en pausa)' : ''}` : 'Proyector cerrado'}</span>
         </div>
 
         <div className="grupo">
@@ -180,6 +189,7 @@ export default function App() {
         {/* Las dos secciones siguen montadas: al volver, todo está donde se dejó */}
         <Himnario activa={vista === 'himnario'} enCulto={enCulto} orden={ordenDe('himno')} manejadorRef={manejadorRef} />
         <Biblia activa={vista === 'biblia'} enCulto={enCulto} orden={ordenDe('pasaje')} manejadorRef={manejadorRef} versiones={versiones} cambiarVersion={cambiarVersion} />
+        <Videos activa={vista === 'videos'} enCulto={enCulto} orden={ordenDe('video')} manejadorRef={manejadorRef} />
         {anuncio && <Anuncio key={orden.item.clave} orden={orden} manejadorRef={manejadorRef} />}
         {!vista && !anuncio && (
           <main className="inicio">

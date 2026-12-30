@@ -76,7 +76,7 @@ export default function Culto() {
     if (nuevas.length) agregar(...nuevas.map((n, i) => itemImagen(n, ya + i + 1)))
   }
 
-  const ICONOS = { pasaje: 'biblia', texto: 'letra', imagen: 'imagen', cuenta: 'reloj', nota: 'nota' }
+  const ICONOS = { pasaje: 'biblia', texto: 'letra', imagen: 'imagen', cuenta: 'reloj', video: 'video', nota: 'nota' }
   const icono = (i) => ICONOS[i.tipo] ?? i.modo ?? 'himno'
 
   return (
@@ -169,7 +169,7 @@ export default function Culto() {
               </li>
             ))}
             {!lista?.items.length && (
-              <li className="vacio">Agrega el orden del culto con el cuadro de arriba, o con el botón «Al culto» del Himnario y la Biblia.</li>
+              <li className="vacio">Agrega el orden del culto con el cuadro de arriba, o con el botón «Al culto» del Himnario, la Biblia y los Videos.</li>
             )}
           </ol>
           )}

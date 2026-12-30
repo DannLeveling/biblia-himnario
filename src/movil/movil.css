@@ -25,7 +25,7 @@ h2 { font-size: 14px; font-weight: 600; color: var(--oro); }
   padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 .riel { display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--panel); border-right: 1px solid var(--borde); overflow-y: auto; }
-.riel button { flex: 1; min-height: 48px; max-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 10px; font-size: 12px; color: var(--suave); }
+.riel button { flex: 1; min-height: 42px; max-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 10px; font-size: 12px; color: var(--suave); }
 .riel [aria-current] { color: var(--oro); background: var(--oro-fondo); font-weight: 600; }
 .riel .completa { margin-top: auto; font-size: 11px; }
 .contenido { min-width: 0; min-height: 0; }
@@ -112,6 +112,11 @@ textarea { padding: 10px 12px; resize: none; }
 .elegir-foto { position: relative; justify-self: start; min-height: 54px; padding: 0 22px; }
 .elegir-foto input { position: absolute; inset: 0; opacity: 0; }
 .aviso-envio { padding: 10px 12px; border-radius: 10px; background: var(--alto); }
+
+/* Videos */
+.lista h2 { padding: 8px 8px 4px; }
+.control-video { flex: none; border-top: 1px solid var(--borde); padding-top: 6px; font-size: 14px; }
+.control-video .audio { border: 0; padding-top: 2px; }
 
 /* Mando */
 .mando { min-height: 0; display: flex; flex-direction: column; gap: 7px; padding: 7px 9px 9px; background: var(--panel); border-left: 1px solid var(--borde); }

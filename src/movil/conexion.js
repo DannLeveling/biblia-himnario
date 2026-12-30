@@ -10,7 +10,7 @@ const clave = window.location.hash.slice(1) || localStorage.getItem(CLAVE) || ''
 if (clave) localStorage.setItem(CLAVE, clave)
 
 // `red`: conectando | lista | perdida | clave (el código ya no sirve)
-let estado = { red: 'conectando', desfase: 0, pantalla: {}, himno: null, biblia: null, culto: { listas: [], items: [] }, aspecto: null, versiones: { activa: 0, versiones: [] }, volumen: 1 }
+let estado = { red: 'conectando', desfase: 0, pantalla: {}, himno: null, biblia: null, culto: { listas: [], items: [] }, aspecto: null, versiones: { activa: 0, versiones: [] }, volumen: 1, video: null, videos: { semana: [], guardados: [], archivos: [] } }
 const oyentes = new Set()
 const cambiar = (parte) => {
   estado = { ...estado, ...parte }

@@ -7,6 +7,7 @@ const local = (url) => url.replace('media://', './')
 
 function Vista({ escena, desfase }) {
   if (escena.tipo === 'lamina') return <img src={local(escena.imagen)} alt={escena.texto ?? escena.resumen} />
+  if (escena.tipo === 'video') return escena.imagen ? <img src={escena.imagen} alt={escena.titulo} /> : <span>{escena.titulo}</span>
   if (escena.tipo === 'versiculos') return <Versiculos e={escena} />
   return <Cartel e={escena.fin ? { ...escena, fin: escena.fin - desfase } : escena} />
 }
@@ -15,7 +16,8 @@ function Vista({ escena, desfase }) {
 export default function Mando({ pc, alTocar }) {
   const { abierto, negro, escena } = pc.pantalla
   const { himno } = pc
-  const suena = himno?.activa && himno.sonando
+  const video = escena?.tipo === 'video' ? pc.video : null
+  const suena = video ? video.fase === 'sonando' : himno?.activa && himno.sonando
   const conMusica = himno?.activa && himno.conAudio && escena?.tipo === 'lamina'
   const movible = escena && (escena.tipo === 'versiculos' || (himno?.activa && himno.idx >= 0))
   const alFinal = himno?.activa && escena?.tipo === 'lamina' && himno.idx >= himno.total - 1
@@ -32,7 +34,7 @@ export default function Mando({ pc, alTocar }) {
       <p className="recorte ahora">{escena?.resumen ?? 'Nada proyectado todavía'}</p>
       <div className="mando-fila">
         <button aria-pressed={Boolean(negro)} disabled={!abierto} onClick={() => pedir('negro')}><Icono n="negro" t={20} />{negro ? 'Mostrar' : 'Negro'}</button>
-        <button disabled={!conMusica} onClick={() => pedir('musica', { hacer: 'alternar' })}><Icono n={suena ? 'pausa' : 'reproducir'} t={20} />{suena ? 'Pausar' : 'Música'}</button>
+        <button disabled={!conMusica && !video} onClick={() => pedir(video ? 'video-mando' : 'musica', { hacer: 'alternar' })}><Icono n={suena ? 'pausa' : 'reproducir'} t={20} />{suena ? 'Pausar' : video ? 'Seguir' : 'Música'}</button>
       </div>
       {pc.culto.sigue && (pc.culto.actual || !escena) && (
         <button className="lo-que-sigue" data-destacar={alFinal || undefined} onClick={() => pedir('culto-abrir', { clave: pc.culto.sigue.clave })}>

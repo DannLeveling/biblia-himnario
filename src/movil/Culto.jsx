@@ -2,7 +2,7 @@ import { useState } from 'react'
 import Icono from '../Iconos.jsx'
 import { pedir } from './conexion.js'
 
-const ICONOS = { pasaje: 'biblia', texto: 'letra', imagen: 'imagen', cuenta: 'reloj', nota: 'nota' }
+const ICONOS = { pasaje: 'biblia', texto: 'letra', imagen: 'imagen', cuenta: 'reloj', video: 'video', nota: 'nota' }
 const nombreDe = (i) => (i.tipo === 'himno' ? `${i.numero}. ${i.titulo}` : i.titulo || i.texto?.split('\n')[0] || 'Anuncio sin título')
 
 export default function Culto({ pc, ir }) {

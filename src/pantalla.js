@@ -25,6 +25,11 @@ export function mostrar(escena) {
   window.proyector.enviar(escena)
 }
 
+export function limpiarPantalla() {
+  cambiar({ escena: null, negro: false })
+  window.proyector.enviar({ tipo: 'negro' })
+}
+
 export function alternarNegro() {
   const negro = !estado.negro
   cambiar({ negro })

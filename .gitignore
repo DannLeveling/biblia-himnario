@@ -28,9 +28,11 @@ audio
 laminas
 database
 fondos
+/videos
 instalador
 *.db
 *.db-*
 *.mp3
+*.mp4
 
 .wrangler
