@@ -211,7 +211,6 @@ export default function Videos({ activa, enCulto, orden, manejadorRef }) {
             </div>
             <div className="video-pie">
               <span className="visor-estado" data-vivo={enVivo && vivo.fase === 'sonando'}><span className="luz" />{!enVivo ? 'Sin proyectar' : pantalla.negro ? 'Pantalla en negro' : FASES[vivo.fase]}</span>
-              {fuente?.yt && <small>La pantalla queda en negro unos segundos al empezar, saltar o seguir, mientras YouTube quita sus botones.</small>}
               {archivo && !archivo.serie && (
                 <label className="visor-opcion"><input type="checkbox" checked={Boolean(archivo.fecha)} onChange={e => { window.videos.caducar(archivo.archivo, e.target.checked); e.target.blur() }} /><span>Borrarlo al pasar este sábado</span></label>
               )}

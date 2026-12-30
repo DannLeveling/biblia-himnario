@@ -41,6 +41,23 @@ function leerId(texto) {
   return /(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})(?![\w-])/.exec(t)?.[1] ?? null
 }
 
+// Se ejecuta dentro del reproductor de YouTube, solo en el proyector: quita la capa de botones, títulos y subtítulos,
+// y los anuncios de la respuesta antes de que el reproductor la lea, como hacen los navegadores con bloqueador
+const LIMPIEZA = `(() => {
+  const s = document.createElement('style')
+  s.textContent = '#player-controls,#movie_player>:not(.html5-video-container){display:none!important}'
+  document.head.append(s)
+  const quitar = (o) => {
+    for (const r of [o, o?.playerResponse]) if (r?.videoDetails || r?.playabilityStatus) for (const k of ['adPlacements', 'adSlots', 'playerAds', 'adBreakHeartbeatParams']) delete r[k]
+    return o
+  }
+  const leer = JSON.parse
+  JSON.parse = function (...a) { return quitar(leer.apply(this, a)) }
+  const json = Response.prototype.json
+  Response.prototype.json = function () { return json.call(this).then(quitar) }
+})()`
+const esReproductor = (url) => /^https:\/\/www\.youtube(-nocookie)?\.com\/embed\//.test(url)
+
 // El reproductor necesita una página http propia: YouTube no acepta que lo abra un archivo.
 // La franja del título y del logo queda fuera de la pantalla; el video se ve completo
 const PAGINA = `<!doctype html><meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin">
@@ -49,8 +66,8 @@ const PAGINA = `<!doctype html><meta charset="utf-8"><meta name="referrer" conte
 const q=new URLSearchParams(location.search),decir=d=>parent.postMessage(d,'*');let y
 const fases={'-1':'cargando',0:'fin',1:'sonando',2:'pausa',3:'cargando',5:'cargando'}
 const contar=()=>decir({fase:fases[y.getPlayerState()],pos:y.getCurrentTime()||0,dur:y.getDuration()||0})
-function onYouTubeIframeAPIReady(){y=new YT.Player('p',{videoId:q.get('v'),playerVars:{autoplay:1,controls:0,disablekb:1,fs:0,rel:0,iv_load_policy:3,playsinline:1,hl:'es',origin:location.origin},
-events:{onReady(){y.setVolume(q.get('volumen')*100);y.playVideo();setInterval(contar,250)},onStateChange(e){if(e.data===1)try{y.unloadModule('captions')}catch{}contar()},onError(e){decir({error:e.data})}}})}
+function onYouTubeIframeAPIReady(){y=new YT.Player('p',{playerVars:{autoplay:1,controls:0,disablekb:1,fs:0,rel:0,iv_load_policy:3,playsinline:1,hl:'es',origin:location.origin},
+events:{onReady(){y.setVolume(q.get('volumen')*100);setTimeout(()=>{y.loadVideoById(q.get('v'));setInterval(contar,250)},150)},onStateChange:contar,onError(e){decir({error:e.data})}}})}
 addEventListener('message',e=>{if(e.source!==parent||!y?.playVideo)return;const{hacer,valor}=e.data
 if(hacer==='seguir')y.playVideo();if(hacer==='pausar')y.pauseVideo();if(hacer==='ir')y.seekTo(valor,true);if(hacer==='volumen')y.setVolume(valor*100)})
 </script><script src="https://www.youtube.com/iframe_api" onerror="decir({error:'red'})"></script>`
@@ -294,4 +311,4 @@ function crear({ dir, leer, guardar, avisar }) {
   }
 }
 
-module.exports = { crear, leerFecha, leerId, ordenar, sabadoDesde, EXTENSIONES }
+module.exports = { LIMPIEZA, esReproductor, crear, leerFecha, leerId, ordenar, sabadoDesde, EXTENSIONES }

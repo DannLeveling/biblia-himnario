@@ -356,6 +356,10 @@ function abrirProyector() {
     title: 'Proyector',
     webPreferences: { ...preferencias, autoplayPolicy: 'no-user-gesture-required' } // los videos empiezan solos
   })
+  // El video se pide recién cuando el reproductor ya está limpio
+  proyector.webContents.on('frame-created', (_e, { frame }) => {
+    frame?.on('dom-ready', () => { if (videos.esReproductor(frame.url)) frame.executeJavaScript(videos.LIMPIEZA).catch(() => {}) })
+  })
   proyector.once('ready-to-show', () => {
     if (!proyector) return
     proyector.setFullScreen(true)

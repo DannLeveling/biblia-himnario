@@ -5,15 +5,12 @@ const ERRORES = {
   101: 'El dueño de ese video no permite verlo fuera de YouTube.', 150: 'El dueño de ese video no permite verlo fuera de YouTube.',
   red: 'No hay conexión con YouTube.'
 }
-// Lo que tarda YouTube en quitar su icono del centro después de empezar, saltar o seguir
-const OCULTAR = 4600
 
 // El video en la pantalla del público: sin controles. Obedece a la ventana principal y le cuenta por dónde va
 export default function VideoProyectado({ e, negro }) {
   const marco = useRef(null)
   const local = useRef(null)
   const estado = useRef({ fase: 'cargando', pos: 0, dur: 0, volumen: e.volumen, repetir: e.repetir, seguia: false })
-  const reloj = useRef(null)
   const bajada = useRef(null)
   const [tapado, setTapado] = useState(true)
 
@@ -31,22 +28,17 @@ export default function VideoProyectado({ e, negro }) {
     if (hacer === 'ir') v.currentTime = valor
     if (hacer === 'volumen') v.volume = valor
   }
-  const tapar = () => { clearTimeout(reloj.current); reloj.current = null; setTapado(true) }
-  const destapar = (ms) => { reloj.current ??= setTimeout(() => setTapado(false), ms) }
 
   const alAvanzar = ({ fase, pos, dur }) => {
-    const antes = estado.current.fase
     if (fase === 'fin' && estado.current.repetir) {
       mandar('ir', 0)
       mandar('seguir')
-      if (e.youtube) tapar()
       return contar({ fase: 'cargando', pos: 0, dur })
     }
     contar({ fase, pos, dur })
-    if (e.youtube) {
-      if (fase === 'sonando') { if (antes !== 'sonando') tapar(); destapar(OCULTAR) } else tapar()
-    } else if (fase === 'fin') tapar()
-    else if (fase !== 'cargando') destapar(0) // un video propio queda quieto en la pausa, sin nada encima
+    // El telón solo cubre antes de empezar y al terminar; en la pausa queda la imagen quieta
+    if (fase === 'fin') setTapado(true)
+    else if (fase === 'sonando') setTapado(false)
   }
 
   const obedecer = ({ vez, hacer, valor }) => {
@@ -68,7 +60,6 @@ export default function VideoProyectado({ e, negro }) {
     if (hacer === 'volumen') s.volumen = valor
     else if (hacer === 'repetir') s.repetir = valor
     else {
-      if (e.youtube) tapar() // antes de que aparezca su icono
       if (hacer === 'seguir' && s.fase === 'fin') mandar('ir', 0)
       mandar(hacer, valor)
     }
@@ -77,7 +68,7 @@ export default function VideoProyectado({ e, negro }) {
   const alRecibir = useEffectEvent(obedecer)
   const alHablar = useEffectEvent((ev) => {
     if (!marco.current || ev.source !== marco.current.contentWindow) return
-    if (ev.data.error) { tapar(); contar({ fase: 'error', error: ERRORES[ev.data.error] ?? ERRORES[5] }) } else if (estado.current.fase !== 'error') alAvanzar(ev.data)
+    if (ev.data.error) { setTapado(true); contar({ fase: 'error', error: ERRORES[ev.data.error] ?? ERRORES[5] }) } else if (estado.current.fase !== 'error') alAvanzar(ev.data)
   })
   const alTardar = useEffectEvent(() => {
     if (estado.current.fase === 'cargando' && !estado.current.dur) contar({ fase: 'error', error: 'YouTube no responde. Revisa el internet.' })
@@ -91,7 +82,6 @@ export default function VideoProyectado({ e, negro }) {
       soltar()
       window.removeEventListener('message', oir)
       clearTimeout(limite)
-      clearTimeout(reloj.current)
       clearInterval(bajada.current)
     }
   }, [])
@@ -113,7 +103,7 @@ export default function VideoProyectado({ e, negro }) {
             ref={local} src={e.archivo} autoPlay onLoadedMetadata={ev => { ev.target.volume = estado.current.volumen }}
             onPlaying={deLocal('sonando')} onPause={ev => { if (!ev.target.ended) deLocal('pausa')(ev) }} onEnded={deLocal('fin')}
             onTimeUpdate={deLocal()} onSeeked={deLocal()}
-            onError={() => { tapar(); contar({ fase: 'error', error: 'No se pudo abrir ese video.' }) }}
+            onError={() => { setTapado(true); contar({ fase: 'error', error: 'No se pudo abrir ese video.' }) }}
           />
           )}
       <div className="telon" data-tapado={tapado || negro || undefined} />

@@ -38,7 +38,7 @@ El icono del celular, arriba a la derecha, muestra un código QR. Al escanearlo,
 La sección Videos (`videos.js`, `src/Videos.jsx`, `src/VideoProyectado.jsx`) proyecta YouTube y archivos propios; los controles solo están en la ventana principal y en el celular.
 - **Probad y Ved** se descarga solo de la página oficial de adventistas.org, donde cada archivo trae su fecha, y se borra al pasar el sábado.
 - **Adoración Infantil** se encuentra por el canal de YouTube y se ve por internet; se puede usar un archivo propio, que también se borra al pasar el sábado.
-- YouTube no se descarga: se usa su reproductor oficial.
+- YouTube no se descarga: se usa su reproductor oficial; `LIMPIEZA` (en `videos.js`) le quita botones y anuncios en el proyector.
 
 ## Versiones de la Biblia
 La app trae la Reina-Valera 1909 (dominio público). En Opciones se pueden agregar otras desde un JSON (`[{ "chapters": [["versículo", …]] }]`, 66 libros en orden) o un TXT en formato VPL. Usa solo textos con permiso.
