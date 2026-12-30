@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 
-// Lo que se ve en el proyector, foto tras foto. Se pide la siguiente sin esperar la anterior, para que no vaya a saltos.
-// Por internet se piden menos: el puente gratuito tiene un límite diario
-const CADA = window.location.pathname.startsWith('/s/') ? 400 : 90
+// Por el mismo wifi se ve en vivo: foto tras foto, sin esperar la anterior para que no vaya a saltos.
+// Por internet solo una foto al empezar y al pausar: el puente gratuito tiene un límite diario y lo necesitan los controles
+const POR_INTERNET = window.location.pathname.startsWith('/s/')
 
-export default function Directo({ suena }) {
+export default function Directo({ suena, imagen }) {
   const marco = useRef(null)
   const [foto, setFoto] = useState(null)
   useEffect(() => {
@@ -29,13 +29,15 @@ export default function Directo({ suena }) {
         anterior = url
       } catch { /* la siguiente llegará */ } finally { enCamino-- }
     }
-    pedir()
-    const reloj = setInterval(pedir, suena ? CADA : 1500)
+    if (!POR_INTERNET) pedir()
+    // El primer instante suele ser negro: la foto única espera un poco
+    const reloj = POR_INTERNET ? setTimeout(pedir, suena ? 2500 : 500) : setInterval(pedir, suena ? 90 : 1500)
     return () => {
       vivo = false
       clearInterval(reloj)
+      clearTimeout(reloj)
       if (anterior) setTimeout(URL.revokeObjectURL, 3000, anterior)
     }
   }, [suena])
-  return <span ref={marco} className="directo">{foto && <img src={foto} alt="Lo que se ve en el proyector" />}</span>
+  return <span ref={marco} className="directo">{(foto ?? imagen) && <img src={foto ?? imagen} alt="Lo que se ve en el proyector" />}</span>
 }

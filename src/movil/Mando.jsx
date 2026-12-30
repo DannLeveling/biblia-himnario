@@ -8,7 +8,7 @@ const local = (url) => url.replace('media://', './')
 
 function Vista({ escena, desfase, directo, suena }) {
   if (escena.tipo === 'lamina') return <img src={local(escena.imagen)} alt={escena.texto ?? escena.resumen} />
-  if (directo) return <Directo suena={suena} />
+  if (directo) return <Directo key={escena.vez} suena={suena} imagen={escena.imagen} />
   if (escena.tipo === 'video') return escena.imagen ? <img src={escena.imagen} alt={escena.titulo} /> : <span>{escena.titulo}</span>
   if (escena.tipo === 'versiculos') return <Versiculos e={escena} />
   return <Cartel e={escena.fin ? { ...escena, fin: escena.fin - desfase } : escena} />

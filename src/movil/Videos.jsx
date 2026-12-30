@@ -25,7 +25,7 @@ function Control({ video, desfase, abierto }) {
   const soltarNivel = () => { if (nivel !== null) mandar('volumen', nivel); setNivel(null) }
   return (
     <div className="control-video">
-      {abierto && !video.error && video.fase !== 'cargando' && <div className="directo-vertical"><Directo suena={suena} /></div>}
+      {abierto && !video.error && video.fase !== 'cargando' && <div className="directo-vertical"><Directo key={video.vez} suena={suena} /></div>}
       <p className="recorte">{video.error ?? video.titulo}</p>
       <div className="audio">
         <button className="btn icono" aria-label="Retroceder 10 segundos" onClick={() => mandar('saltar', -10)}><Icono n="atras10" t={20} /></button>
