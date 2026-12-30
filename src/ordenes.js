@@ -13,4 +13,6 @@ export function useOrden(accion, fn) {
   }, [accion])
 }
 
+export const alOrden = (accion, fn) => { oyentes.set(accion, fn) }
+
 export const publicar = (clave, valor) => window.remoto.estado({ clave, valor })

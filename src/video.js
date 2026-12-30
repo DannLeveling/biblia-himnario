@@ -1,6 +1,7 @@
 // El video que está en la pantalla y las órdenes para manejarlo
 import { useSyncExternalStore } from 'react'
-import { publicar } from './ordenes.js'
+import { alOrden, publicar } from './ordenes.js'
+import { transmitir } from './captura.js'
 import { abrirProyector, alCambiarPantalla, limpiarPantalla, mostrar } from './pantalla.js'
 
 let estado = {
@@ -93,6 +94,8 @@ export function repetirVideo(repetir) {
   mandar('repetir', repetir)
   contar()
 }
+
+alOrden('directo', transmitir)
 
 window.videos.alContar(({ vez, ...d }) => {
   if (vez !== estado.vivo?.vez) return

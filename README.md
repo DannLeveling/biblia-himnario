@@ -39,7 +39,7 @@ La sección Videos (`videos.js`, `src/Videos.jsx`, `src/VideoProyectado.jsx`) pr
 - **Probad y Ved** se descarga solo de la página oficial de adventistas.org, donde cada archivo trae su fecha, y se borra al pasar el sábado.
 - **Adoración Infantil** se encuentra por el canal de YouTube y se ve por internet; se puede usar un archivo propio, que también se borra al pasar el sábado.
 - Buscar y abrir listas (`explorar` en `videos.js`) lee las páginas públicas de YouTube; si YouTube las cambia, hay que ajustar `leerResultados` y `abrirLista`.
-- La vista en vivo copia la ventana del proyector: `src/EnVivo.jsx` en la PC (30 cuadros por segundo) y `src/movil/Directo.jsx` en el celular (fotos seguidas de `/vista`; por internet solo una, para no gastar el límite del puente).
+- La vista en vivo copia la ventana del proyector: `src/EnVivo.jsx` en la PC (30 cuadros por segundo) y `src/movil/Directo.jsx` en el celular. Por el mismo wifi es video directo (WebRTC, `src/captura.js`), con fotos seguidas de `/vista` como respaldo; por internet, una sola foto para no gastar el límite del puente.
 - El celular sube videos por partes a `/video`; lo que quede a medias se borra al día siguiente.
 - YouTube no se descarga: se usa su reproductor oficial; `LIMPIEZA` (en `videos.js`) le quita botones y anuncios en el proyector.
 

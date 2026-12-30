@@ -20,6 +20,13 @@ const suscribir = (fn) => {
   oyentes.add(fn)
   return () => oyentes.delete(fn)
 }
+// Avisa cuando la PC manda una parte
+const esperando = new Map()
+export const alLlegar = (parte, fn) => {
+  if (!esperando.has(parte)) esperando.set(parte, new Set())
+  esperando.get(parte).add(fn)
+  return () => esperando.get(parte).delete(fn)
+}
 export const usePC = () => useSyncExternalStore(suscribir, () => estado)
 
 const enviar = async (ruta, cuerpo) => {
@@ -52,6 +59,7 @@ async function conectar() {
       v = nueva
       ultima = Date.now()
       if (partes.himno) partes.himno.recibido = ultima
+      for (const [parte, valor] of Object.entries(partes)) esperando.get(parte)?.forEach(fn => fn(valor))
       cambiar({ ...partes, red: 'lista', desfase: ahora - ultima, ...(completo && { sesion: ultima }) })
     }
   } catch (e) {
@@ -70,8 +78,8 @@ document.addEventListener('visibilitychange', () => {
 
 export const datos = async (nombre, ...args) => (await enviar('./datos', JSON.stringify({ canal: nombre, args }))).json()
 
-export const pedir = (accion, resto = {}) => {
-  if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(12)
+export const pedir = (accion, resto = {}, vibrar = true) => {
+  if (vibrar && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(12)
   return enviar('./orden', JSON.stringify({ accion, ...resto })).then(() => true, () => {
     conectar()
     return false
