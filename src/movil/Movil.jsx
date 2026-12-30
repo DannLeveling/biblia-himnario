@@ -77,7 +77,7 @@ export default function Movil() {
       {pc.red !== 'lista' && (
         <div className="sin-red" role="status">
           <strong>{pc.red === 'conectando' ? 'Conectando con la computadora' : 'Se perdió la conexión'}</strong>
-          {pc.red === 'perdida' && <p>Revisa que el celular tenga internet y que la app siga abierta en la computadora. Se vuelve a conectar sola. Si cerraron la app, escanea el código otra vez.</p>}
+          {pc.red === 'perdida' && <p>Revisa que el celular tenga internet y que la app siga abierta en la computadora. Se vuelve a conectar sola.</p>}
         </div>
       )}
     </div>

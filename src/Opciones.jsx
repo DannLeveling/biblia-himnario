@@ -34,11 +34,6 @@ function Pantallas() {
   )
 }
 
-const FASES = {
-  abriendo: 'Preparando el código, tarda unos segundos.',
-  falla: 'No hay conexión a internet. Se sigue intentando; mientras tanto puedes usar «Mismo wifi».'
-}
-
 function Celular({ celulares }) {
   const [info, setInfo] = useState({})
   const [porWifi, setPorWifi] = useState(false)
@@ -68,14 +63,14 @@ function Celular({ celulares }) {
           <button className="btn" aria-pressed={porWifi} onClick={() => setPorWifi(true)}>Mismo wifi, sin internet</button>
         </div>
       )}
-      {info.activo && !url && <p className="nota">{porWifi ? 'Esta computadora no está conectada a ninguna red.' : FASES[info.internet?.fase]}</p>}
+      {info.activo && !url && <p className="nota">Esta computadora no está conectada a ninguna red.</p>}
       {info.activo && qr && (
         <div className="qr">
           <img src={qr} alt="Código para abrir el control en el celular" />
           <div>
             <p><strong>{celulares ? `${celulares} ${celulares === 1 ? 'celular conectado' : 'celulares conectados'}` : 'Escanéalo con la cámara del celular.'}</strong></p>
-            {!porWifi && info.internet.fase === 'cortado' && <p>Se cortó el internet. Se vuelve a conectar sola.</p>}
-            <p>{porWifi ? 'Si Windows pregunta, permite el acceso en redes privadas.' : 'Este código cambia cada vez que se abre la app: escanéalo de nuevo en cada culto.'}</p>
+            {!porWifi && info.internet.fase === 'cortado' && <p className="nota error">Esta computadora no llega a internet. Se sigue intentando; mientras tanto puedes usar «Mismo wifi».</p>}
+            <p>{porWifi ? 'Si Windows pregunta, permite el acceso en redes privadas.' : 'Este código es siempre el mismo. Para abrirlo sin escanear, en el menú del navegador elige «Agregar a pantalla de inicio».'}</p>
             <p className="suave">Quien tenga el código puede manejar todo. Compártelo solo con los encargados.</p>
             <button className="btn" onClick={renovar}>Cambiar el código</button>
             <code>{url}</code>

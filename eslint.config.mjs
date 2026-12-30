@@ -12,14 +12,14 @@ export default defineConfig([
     languageOptions: { sourceType: 'commonjs', globals: globals.node },
   },
   {
-    files: ['src/**/*.{js,jsx}', 'vite.config.js'],
+    files: ['src/**/*.{js,jsx}', 'nube/**/*.js', 'vite.config.js'],
     extends: [
       js.configs.recommended,
       reactHooks.configs.flat.recommended,
       reactRefresh.configs.vite,
     ],
     languageOptions: {
-      globals: globals.browser,
+      globals: { ...globals.browser, WebSocketPair: 'readonly', WebSocketRequestResponsePair: 'readonly' },
       parserOptions: {
         ecmaVersion: 'latest',
         ecmaFeatures: { jsx: true },

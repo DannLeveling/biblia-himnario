@@ -3,7 +3,7 @@ import Icono from '../Iconos.jsx'
 import Versiculos from '../Versiculos.jsx'
 import { pedir } from './conexion.js'
 
-const local = (url) => url.replace('media://', '/')
+const local = (url) => url.replace('media://', './')
 
 function Vista({ escena, desfase }) {
   if (escena.tipo === 'lamina') return <img src={local(escena.imagen)} alt={escena.texto ?? escena.resumen} />

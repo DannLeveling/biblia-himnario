@@ -19,6 +19,7 @@ let biblia = null
 let copias = null
 let control = null
 let puente = null
+const PUENTE = 'https://himnario-iglesia.pages.dev'
 
 let ventana = null
 let proyector = null
@@ -389,6 +390,7 @@ function iniciarControl() {
     clave, rutas, consultas: compartidas, dirApp: path.join(__dirname, 'dist'),
     alOrdenar: (orden) => avisar('remoto:orden', orden),
     alConectar: (n) => avisar('remoto:conectados', n),
+    alCambiar: () => avisar('remoto:info', infoControl()),
     guardarImagen: async (datos) => {
       const img = nativeImage.createFromBuffer(datos)
       if (img.isEmpty()) return null
@@ -399,9 +401,11 @@ function iniciarControl() {
       return nombre
     }
   })
+  // El secreto define la dirección fija de esta computadora
+  let secreto = leerConfig('sala_secreto')
+  if (!secreto) guardarConfig('sala_secreto', secreto = internet.nuevoSecreto(), 'Identifica a esta computadora en el puente de internet')
   puente = internet.crear({
-    programa: app.isPackaged ? path.join(process.resourcesPath, 'cloudflared.exe') : path.join(__dirname, 'puente', 'cloudflared.exe'),
-    puerto: remoto.PUERTO, alCambiar: () => avisar('remoto:info', infoControl())
+    servidor: process.env.APP_PUENTE || PUENTE, secreto, puerto: remoto.PUERTO, alCambiar: () => avisar('remoto:info', infoControl())
   })
   if (leerConfig('control_activo') === 'si') encenderControl()
 }
@@ -409,7 +413,7 @@ function iniciarControl() {
 function infoControl() {
   const { fase, url } = puente.info()
   const local = control.info()
-  return { ...local, internet: { fase, url: url && `${url}/${local.clave}` } }
+  return { ...local, internet: { fase, url: fase !== 'apagado' ? url + local.clave : null } }
 }
 async function encenderControl() {
   if ((await control.encender()).activo) puente.encender()

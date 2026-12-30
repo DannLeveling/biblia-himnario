@@ -2,7 +2,8 @@
 import { useSyncExternalStore } from 'react'
 import { medios } from '../util.js'
 
-medios.base = '/'
+// Direcciones relativas: por internet la app vive en /s/<sala>/ y por wifi en /
+medios.base = './'
 
 const CLAVE = 'clave-pc'
 const clave = window.location.hash.slice(1) || localStorage.getItem(CLAVE) || ''
@@ -27,7 +28,9 @@ const enviar = async (ruta, cuerpo) => {
   return r
 }
 
-const id = Math.random().toString(36).slice(2)
+// El mismo número siempre, para que al recargar no cuente como otro celular
+const id = localStorage.getItem('celular') || Math.random().toString(36).slice(2)
+localStorage.setItem('celular', id)
 let turno = null // corta la pregunta en curso al volver a conectar
 let ultima = 0
 let reintento = null
@@ -39,10 +42,10 @@ async function conectar() {
   const mio = turno = new AbortController()
   let v = ''
   try {
-    await enviar('/entrar')
+    await enviar('./entrar')
     while (turno === mio) {
       const limite = setTimeout(() => mio.abort(), 18000)
-      const r = await fetch(`/estado?id=${id}&v=${v}`, { signal: mio.signal, cache: 'no-store' }).finally(() => clearTimeout(limite))
+      const r = await fetch(`./estado?id=${id}&v=${v}`, { signal: mio.signal, cache: 'no-store' }).finally(() => clearTimeout(limite))
       if (!r.ok) throw new Error(r.status)
       const { ahora, completo, partes, v: nueva } = await r.json()
       if (turno !== mio) return
@@ -65,11 +68,11 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && estado.red !== 'clave' && Date.now() - ultima > 4000) conectar()
 })
 
-export const datos = async (nombre, ...args) => (await enviar('/datos', JSON.stringify({ canal: nombre, args }))).json()
+export const datos = async (nombre, ...args) => (await enviar('./datos', JSON.stringify({ canal: nombre, args }))).json()
 
 export const pedir = (accion, resto = {}) => {
   if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(12)
-  return enviar('/orden', JSON.stringify({ accion, ...resto })).then(() => true, () => {
+  return enviar('./orden', JSON.stringify({ accion, ...resto })).then(() => true, () => {
     conectar()
     return false
   })
@@ -88,7 +91,7 @@ export async function subirFoto(archivo) {
     lienzo.height = Math.round(img.naturalHeight * escala)
     lienzo.getContext('2d').drawImage(img, 0, 0, lienzo.width, lienzo.height)
     const foto = await new Promise(resolve => lienzo.toBlob(resolve, 'image/jpeg', 0.88))
-    return await (await enviar('/imagen', foto)).json()
+    return await (await enviar('./imagen', foto)).json()
   } finally {
     URL.revokeObjectURL(url)
   }

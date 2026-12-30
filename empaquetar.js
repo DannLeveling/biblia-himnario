@@ -32,7 +32,7 @@ db.prepare('VACUUM INTO ?').run(`${copia}.nueva`)
 db.close()
 // Lo propio de esta computadora no viaja: la clave del celular, la pantalla elegida y el historial
 const c = new DatabaseSync(`${copia}.nueva`)
-c.exec("DELETE FROM historial; DELETE FROM configuracion WHERE clave IN ('control_clave', 'control_activo', 'pantalla_proyector')")
+c.exec("DELETE FROM historial; DELETE FROM configuracion WHERE clave IN ('control_clave', 'sala_secreto', 'control_activo', 'pantalla_proyector')")
 c.close()
 fs.renameSync(`${copia}.nueva`, copia)
 console.log(`contenido listo: ${n} archivos y la base`)

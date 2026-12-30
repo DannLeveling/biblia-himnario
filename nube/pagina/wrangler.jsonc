@@ -1,0 +1,6 @@
+{
+  "name": "himnario-iglesia",
+  "pages_build_output_dir": "publico",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": { "bindings": [{ "name": "SALAS", "class_name": "Sala", "script_name": "himnario" }] }
+}
