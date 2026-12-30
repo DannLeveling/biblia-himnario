@@ -103,7 +103,7 @@ export default function VideoProyectado({ e, negro }) {
             ref={local} src={e.archivo} autoPlay onLoadedMetadata={ev => { ev.target.volume = estado.current.volumen }}
             onPlaying={deLocal('sonando')} onPause={ev => { if (!ev.target.ended) deLocal('pausa')(ev) }} onEnded={deLocal('fin')}
             onTimeUpdate={deLocal()} onSeeked={deLocal()}
-            onError={() => { setTapado(true); contar({ fase: 'error', error: 'No se pudo abrir ese video.' }) }}
+            onError={() => { setTapado(true); contar({ fase: 'error', error: 'Esta computadora no puede abrir ese tipo de video. Conviértelo a MP4 (H.264).' }) }}
           />
           )}
       <div className="telon" data-tapado={tapado || negro || undefined} />

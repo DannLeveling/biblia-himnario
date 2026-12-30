@@ -78,6 +78,30 @@ export const pedir = (accion, resto = {}) => {
   })
 }
 
+// Manda un video del celular por partes. Si la conexión se corta, repite desde donde quedó
+export async function subirVideo(archivo, { caduca, seguir, alAvanzar }) {
+  const TROZO = 2 * 1024 * 1024
+  const id = Math.random().toString(36).slice(2, 12).padEnd(8, '0')
+  let desde = 0
+  let fallos = 0
+  while (seguir()) {
+    const q = new URLSearchParams({ id, desde, total: archivo.size, nombre: archivo.name, caduca: caduca ? 'si' : 'no' })
+    let r
+    try {
+      r = await (await enviar(`./video?${q}`, archivo.slice(desde, desde + TROZO))).json()
+      fallos = 0
+    } catch {
+      if (++fallos > 20) return { error: 'Se cortó la conexión con la computadora. Intenta otra vez.' }
+      await new Promise(resolve => setTimeout(resolve, 1500))
+      continue
+    }
+    if (r.error || r.listo) return r
+    desde = r.recibido
+    alAvanzar(desde / archivo.size)
+  }
+  return { cancelado: true }
+}
+
 // Achica la foto en el celular antes de mandarla
 export async function subirFoto(archivo) {
   const url = URL.createObjectURL(archivo)

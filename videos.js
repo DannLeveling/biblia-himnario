@@ -11,7 +11,8 @@ const SERIES = {
 }
 const OFICIAL = 'https://www.adventistas.org/es/mayordomiacristiana/proyecto/probad-y-ved/'
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
-const EXTENSIONES = ['mp4', 'm4v', 'webm']
+const EXTENSIONES = ['mp4', 'm4v', 'mov', 'webm']
+const SUBIDA_MAX = 4e9
 const MINUTO = 60000
 
 const aTexto = (d) => d.toLocaleDateString('sv')
@@ -39,6 +40,39 @@ function leerId(texto) {
   const t = String(texto ?? '').trim()
   if (/^[\w-]{11}$/.test(t)) return t
   return /(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})(?![\w-])/.exec(t)?.[1] ?? null
+}
+
+// Lista de reproducción de un enlace: { lista, v }. Las que empiezan con RD son mezclas que arma YouTube
+function leerLista(texto) {
+  const t = String(texto ?? '').trim()
+  const lista = /^https?:\/\/([\w-]+\.)*youtu(\.be|be\.com)\//.test(t) && /[?&]list=([\w-]{2,80})/.exec(t)?.[1]
+  return lista ? { lista, v: leerId(t) } : null
+}
+
+// Las páginas de YouTube traen sus datos en un JSON; de ahí salen los resultados y las listas
+const leerPagina = (html) => {
+  const m = /var ytInitialData = (\{.*?\});<\/script>/s.exec(html)
+  return m ? JSON.parse(m[1]) : null
+}
+const texto = (t) => ordenar(t?.simpleText ?? t?.content ?? t?.runs?.map(r => r.text).join('') ?? '')
+const ficha = (v) => ({ id: v.videoId, titulo: texto(v.title), canal: texto(v.shortBylineText ?? v.longBylineText), dur: texto(v.lengthText) })
+function leerResultados(datos) {
+  const items = []
+  const mirar = (x) => {
+    if (!x || typeof x !== 'object') return
+    if (x.videoRenderer?.videoId) return items.push(ficha(x.videoRenderer))
+    const l = x.lockupViewModel
+    const m = l?.metadata?.lockupMetadataViewModel
+    if (m && /PLAYLIST|VIDEO/.test(l.contentType)) {
+      const canal = texto(m.metadata?.contentMetadataViewModel?.metadataRows?.[0]?.metadataParts?.[0]?.text)
+      const v = /"videoId":"([\w-]{11})"/.exec(JSON.stringify(l))?.[1] ?? null
+      return items.push(l.contentType.includes('PLAYLIST') ? { lista: l.contentId, v, titulo: texto(m.title), canal } : { id: l.contentId, titulo: texto(m.title), canal, dur: '' })
+    }
+    Object.values(x).forEach(mirar)
+  }
+  mirar(datos)
+  const vistos = new Set()
+  return items.filter(i => i.titulo && !vistos.has(i.id ?? i.lista) && vistos.add(i.id ?? i.lista))
 }
 
 // Se ejecuta dentro del reproductor de YouTube, solo en el proyector: quita la capa de botones, títulos y subtítulos,
@@ -109,10 +143,14 @@ function crear({ dir, leer, guardar, avisar }) {
       const fuera = vencido ? await fs.promises.unlink(ruta).then(() => true, e => e.code === 'ENOENT') : !fs.existsSync(ruta)
       if (!fuera) quedan.push(a)
     }
-    // Descargas a medias de sábados que ya pasaron
+    // Descargas a medias de sábados que ya pasaron, y videos que un celular no terminó de mandar
     for (const f of await fs.promises.readdir(dir).catch(() => [])) {
       const fecha = /^probad-(\d{4}-\d\d-\d\d)\.mp4\.parte$/.exec(f)?.[1]
       if (fecha && fecha < hoy) await fs.promises.unlink(path.join(dir, f)).catch(() => {})
+      if (/^subida_\w+\.parte$/.test(f)) {
+        const s = await fs.promises.stat(path.join(dir, f)).catch(() => null)
+        if (s && Date.now() - s.mtimeMs > 24 * 60 * MINUTO) await fs.promises.unlink(path.join(dir, f)).catch(() => {})
+      }
     }
     if (quedan.length !== datos.archivos.length) { datos.archivos = quedan; anotar() }
   }
@@ -249,8 +287,77 @@ function crear({ dir, leer, guardar, avisar }) {
     }
   }
 
+  const pedirPagina = async (ruta) => leerPagina(await pedirTexto(`https://www.youtube.com/${ruta}&hl=es`))
+
+  // YouTube muestra hasta 200 videos alrededor del que se pide: se avanza desde el último hasta que no salgan nuevos
+  async function abrirLista({ lista, v }) {
+    const mezcla = lista.startsWith('RD')
+    let titulo = ''
+    let desde = v
+    if (!mezcla) {
+      const p = await pedirPagina(`playlist?list=${lista}`)
+      titulo = p?.metadata?.playlistMetadataRenderer?.title ?? ''
+      desde = leerResultados(p)[0]?.id ?? v
+    } else if (!desde && lista.length === 13) desde = lista.slice(2)
+    const items = new Map()
+    for (let n = 0; desde && n < (mezcla ? 1 : 6); n++) {
+      const panel = (await pedirPagina(`watch?v=${desde}&list=${lista}`))?.contents?.twoColumnWatchNextResults?.playlist?.playlist
+      const antes = items.size
+      titulo ||= panel?.title ?? ''
+      for (const { playlistPanelVideoRenderer: r } of panel?.contents ?? []) if (r?.videoId && r.lengthText) items.set(r.videoId, ficha(r))
+      if (items.size === antes || items.size < 190) break
+      desde = [...items.keys()].at(-1)
+    }
+    return items.size ? { titulo: ordenar(titulo) || 'Lista', items: [...items.values()] } : { error: 'Esa lista es privada o ya no está en YouTube.' }
+  }
+
+  // Busca en YouTube o abre una lista, para elegir desde la app o el celular
+  async function explorar({ texto: t, lista, v } = {}) {
+    try {
+      const l = lista ? leerLista(`https://www.youtube.com/watch?list=${lista}${v ? `&v=${v}` : ''}`) : leerLista(t)
+      if (l) return await abrirLista(l)
+      const buscado = String(t ?? '').trim().slice(0, 120)
+      if (!buscado) return { error: 'Escribe qué quieres buscar.' }
+      const items = leerResultados(await pedirPagina(`results?search_query=${encodeURIComponent(buscado)}`))
+      return items.length ? { titulo: `Resultados de «${buscado}»`, items } : { error: 'No se encontró nada con esas palabras.' }
+    } catch (e) {
+      if (/^4\d\d$/.test(e.message)) return { error: 'Esa lista es privada o ya no está en YouTube.' }
+      return { error: 'No hay conexión con YouTube.' }
+    }
+  }
+
+  // Un video que manda el celular, por partes: si una no llega, se repite solo esa
+  const terminadas = new Map()
+  async function recibir({ id, desde, total, nombre, caduca }, trozo) {
+    if (!/^[a-z0-9]{6,24}$/.test(id) || !(desde >= 0) || !(total > 0)) return { error: 'No se pudo recibir ese video.' }
+    if (terminadas.has(id)) return { listo: terminadas.get(id) }
+    const ext = path.extname(nombre).toLowerCase()
+    if (!EXTENSIONES.includes(ext.slice(1))) return { error: 'Ese tipo de video no se puede usar. Tiene que ser MP4, MOV o WEBM.' }
+    if (total > SUBIDA_MAX) return { error: 'Ese video es muy grande. El máximo es 4 GB.' }
+    const parte = path.join(dir, `subida_${id}.parte`)
+    await fs.promises.mkdir(dir, { recursive: true })
+    const hecho = desde ? (await fs.promises.stat(parte).catch(() => null))?.size ?? 0 : 0
+    if (desde > hecho) return { recibido: hecho }
+    if (!desde) {
+      const disco = await fs.promises.statfs(dir)
+      if (disco.bavail * disco.bsize < total + 500e6) return { error: 'No hay espacio en el disco de la computadora.' }
+      const tipo = trozo.toString('latin1', 4, 8)
+      if (ext === '.webm' ? trozo.readUInt32BE(0) !== 0x1A45DFA3 : !['ftyp', 'moov', 'mdat', 'wide', 'free', 'skip'].includes(tipo)) return { error: 'Ese archivo no es un video.' }
+    }
+    const f = await fs.promises.open(parte, desde ? 'r+' : 'w')
+    try { await f.write(trozo, 0, trozo.length, desde) } finally { await f.close() }
+    if (desde + trozo.length < total) return { recibido: desde + trozo.length }
+    const archivo = `archivo_${Date.now()}${ext}`
+    await fs.promises.rename(parte, path.join(dir, archivo))
+    const nuevo = { archivo, titulo: path.basename(nombre, path.extname(nombre)).slice(0, 120) || 'Video del celular', fecha: caduca ? sabadoDesde(new Date()) : null, serie: null }
+    terminadas.set(id, nuevo)
+    datos.archivos.push(nuevo)
+    anotar()
+    return { listo: nuevo }
+  }
+
   return {
-    estado, revisar, consultar,
+    estado, revisar, consultar, explorar, recibir,
     iniciar() {
       const s = http.createServer((req, res) => {
         res.writeHead(req.url.startsWith('/?') ? 200 : 404, { 'Content-Type': 'text/html; charset=utf-8' })
@@ -311,4 +418,4 @@ function crear({ dir, leer, guardar, avisar }) {
   }
 }
 
-module.exports = { LIMPIEZA, esReproductor, crear, leerFecha, leerId, ordenar, sabadoDesde, EXTENSIONES }
+module.exports = { LIMPIEZA, esReproductor, crear, leerFecha, leerId, leerLista, ordenar, sabadoDesde, EXTENSIONES }

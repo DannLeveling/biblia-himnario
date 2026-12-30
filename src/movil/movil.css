@@ -117,6 +117,20 @@ textarea { padding: 10px 12px; resize: none; }
 .lista h2 { padding: 8px 8px 4px; }
 .control-video { flex: none; border-top: 1px solid var(--borde); padding-top: 6px; font-size: 14px; }
 .control-video .audio { border: 0; padding-top: 2px; }
+.resultado img { width: 84px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; flex: none; }
+.resultado [aria-pressed='true'] { color: var(--oro); }
+.resultado .btn { min-width: 44px; padding: 0 12px; font-size: 0; gap: 0; }
+/* En horizontal, mientras se elige, la lista usa todo el alto: pausar sigue a la derecha */
+@media (orientation: landscape) { .vista:has(.resultado) .control-video { display: none; } }
+.subir-video { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px; }
+.subir-video .elegir-foto { min-height: 46px; overflow: hidden; }
+.subir-video .aviso-envio { flex: 1 1 100%; }
+.subir-video .botones { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.subir-video progress { width: 100%; height: 10px; accent-color: var(--oro); }
+.directo { display: block; width: 100%; height: 100%; background: #000; }
+.mini-pantalla > .directo { height: 100%; padding: 0; }
+.directo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.directo-vertical { display: none; }
 
 /* Mando */
 .mando { min-height: 0; display: flex; flex-direction: column; gap: 7px; padding: 7px 9px 9px; background: var(--panel); border-left: 1px solid var(--borde); }
@@ -151,6 +165,7 @@ textarea { padding: 10px 12px; resize: none; }
   .contenido { grid-row: 1; }
   .mando { grid-row: 2; border: 0; border-top: 1px solid var(--borde); }
   .mando .mini-pantalla, .ahora { display: none; }
+  .directo-vertical { display: block; height: 26vh; margin-bottom: 6px; border-radius: 10px; overflow: hidden; }
   .riel { grid-row: 3; flex-direction: row; border: 0; border-top: 1px solid var(--borde); padding: 4px 6px; }
   .riel button { min-width: 0; }
   .fila-modos { flex-wrap: wrap; }

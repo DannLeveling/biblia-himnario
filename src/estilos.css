@@ -207,6 +207,11 @@ kbd {
 .video-muestra img, .video-muestra video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .video-boton { position: absolute; inset: 0; margin: auto; width: 76px; height: 76px; display: grid; place-content: center; border-radius: 50%; background: var(--oro); color: #1c160a; }
 .video-muestra button:hover:not(:disabled) .video-boton { background: #e6c483; }
+.video-muestra .en-vivo { position: absolute; inset: 0; object-fit: contain; background: #000; opacity: 0; }
+.video-muestra .en-vivo[data-listo] { opacity: 1; }
+/* Mientras suena, el botón solo aparece al pasar el mouse: no tapa la vista */
+.video-muestra [data-suena] .video-boton { opacity: 0; transition: opacity .15s; }
+.video-muestra [data-suena]:is(:hover, :focus-visible) .video-boton { opacity: .9; }
 .video-pie { display: flex; align-items: center; gap: 18px; min-height: 48px; padding: 8px 24px; }
 .video-pie .visor-estado { flex: none; }
 .video-pie .visor-opcion { padding: 0; }

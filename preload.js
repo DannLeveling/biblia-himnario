@@ -69,6 +69,7 @@ contextBridge.exposeInMainWorld('videos', {
   estado: llamar('videos:estado'),
   revisar: llamar('videos:revisar'),
   consultar: llamar('videos:consultar'),
+  explorar: llamar('videos:explorar'),
   guardar: llamar('videos:guardar'),
   quitarGuardado: llamar('videos:quitarGuardado'),
   auto: llamar('videos:auto'),

@@ -396,13 +396,25 @@ ipcMain.on('proyector:tecla', (_, tecla) => avisar('proyector:tecla', tecla))
 ipcMain.on('proyector:video', (_, orden) => proyector?.webContents.send('proyector:video', orden))
 ipcMain.on('proyector:video-estado', (_, estado) => avisar('proyector:video-estado', estado))
 
+// Lo que se ve en el proyector, para el celular. Si varios lo piden a la vez, comparten la misma foto
+let foto = { en: 0, datos: null }
+function fotoDelProyector() {
+  if (Date.now() - foto.en < 70) return foto.datos
+  const datos = proyector
+    ? proyector.webContents.capturePage().then(img => (img.isEmpty() ? null : img.resize({ width: 480, quality: 'good' }).toJPEG(58)), () => null)
+    : null
+  foto = { en: Date.now(), datos }
+  return datos
+}
+
 // ===================== VIDEOS =====================
 const cederInternet = () => video.ceder(Boolean(buscador || (proyector && escena.youtube)))
 compartir('videos:estado', () => video.estado())
 ipcMain.handle('videos:revisar', () => video.revisar())
 ipcMain.handle('videos:consultar', (_, texto) => video.consultar(texto))
-ipcMain.handle('videos:guardar', (_, texto) => video.guardar(texto))
-ipcMain.handle('videos:quitarGuardado', (_, id) => video.quitarGuardado(id))
+compartir('videos:explorar', (_, que) => video.explorar(que))
+compartir('videos:guardar', (_, texto) => video.guardar(texto))
+compartir('videos:quitarGuardado', (_, id) => video.quitarGuardado(id))
 ipcMain.handle('videos:auto', (_, si) => video.ponerAuto(si))
 ipcMain.handle('videos:caducar', (_, archivo, si) => video.caducar(archivo, si))
 ipcMain.handle('videos:agregar', async (_, serie = null) => {
@@ -419,7 +431,7 @@ ipcMain.handle('videos:quitarArchivo', async (_, archivo) => {
   return fuera
 })
 
-// YouTube en una ventana aparte, solo para buscar: al tocar un video se cierra y pasa a la app
+// YouTube en una ventana aparte, solo para buscar: al tocar un video o una lista se cierra y pasa a la app
 ipcMain.handle('videos:buscar', (_, texto = '') => {
   const url = texto ? `https://www.youtube.com/results?search_query=${encodeURIComponent(texto)}` : 'https://www.youtube.com/'
   if (buscador) { buscador.loadURL(url).catch(() => {}); return buscador.focus() }
@@ -436,9 +448,10 @@ ipcMain.handle('videos:buscar', (_, texto = '') => {
   cederInternet()
   buscador.on('closed', () => { buscador = null; cederInternet() })
   const elegir = (destino) => {
+    const lista = videos.leerLista(destino)
     const id = videos.leerId(destino)
-    if (!id || !buscador) return false
-    avisar('videos:elegido', id)
+    if ((!id && !lista) || !buscador) return false
+    avisar('videos:elegido', lista ?? { id })
     buscador.destroy()
     return true
   }
@@ -459,6 +472,8 @@ function iniciarControl() {
     alOrdenar: (orden) => avisar('remoto:orden', orden),
     alConectar: (n) => avisar('remoto:conectados', n),
     alCambiar: () => avisar('remoto:info', infoControl()),
+    vista: fotoDelProyector,
+    recibirVideo: (d, trozo) => video.recibir(d, trozo),
     guardarImagen: async (datos) => {
       const img = nativeImage.createFromBuffer(datos)
       if (img.isEmpty()) return null
@@ -518,6 +533,10 @@ function crearVentana() {
     ventana = null
     proyector?.close()
   })
+  // La vista en vivo de la app copia la ventana del proyector, nunca otra cosa de la pantalla
+  ventana.webContents.session.setDisplayMediaRequestHandler((_p, responder) => {
+    try { responder(proyector ? { video: proyector.webContents.mainFrame } : {}) } catch { /* sin proyector no hay qué copiar */ }
+  })
   cargar(ventana, '')
 }
 
@@ -528,7 +547,7 @@ protocol.registerSchemesAsPrivileged([
 
 const TIPOS = {
   '.mp3': 'audio/mpeg', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp',
-  '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.webm': 'video/webm'
+  '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/mp4', '.webm': 'video/webm'
 }
 
 // Entrega el archivo por partes (Range): saltar de estrofa no obliga a leerlo entero

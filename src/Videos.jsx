@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import Icono from './Iconos.jsx'
 import BotonCulto from './BotonCulto.jsx'
+import EnVivo from './EnVivo.jsx'
 import { cambiarItem, tomarOrden } from './culto.js'
 import { useOrden } from './ordenes.js'
 import { usePantalla } from './pantalla.js'
@@ -60,6 +61,7 @@ export default function Videos({ activa, enCulto, orden, manejadorRef }) {
   const [texto, setTexto] = useState('')
   const [aviso, setAviso] = useState(null)
   const [ocupado, setOcupado] = useState(false)
+  const [abierta, setAbierta] = useState(null) // lista de YouTube: { titulo, items }
   const caja = useRef(null)
 
   const item = enCulto ? orden?.item ?? null : propio
@@ -85,9 +87,19 @@ export default function Videos({ activa, enCulto, orden, manejadorRef }) {
     setTexto('')
     abrir(itemVideo(v))
   }
+  const abrirLista = async (que) => {
+    setOcupado(true)
+    setAviso(null)
+    const l = await window.videos.explorar(que)
+    setOcupado(false)
+    if (l.error) { setPropio(null); return setAviso(l.error) }
+    setTexto('')
+    setAbierta(l)
+  }
   const enviar = () => {
     const t = texto.trim()
-    if (/youtu\.?be|^https?:/.test(t)) consultar(t)
+    if (/youtube\.com\/playlist\?/.test(t)) abrirLista({ texto: t })
+    else if (/youtu\.?be|^https?:/.test(t)) consultar(t)
     else window.videos.buscar(t)
   }
   const agregar = async (serie = null) => {
@@ -103,8 +115,8 @@ export default function Videos({ activa, enCulto, orden, manejadorRef }) {
     if (enVivo) repetirVideo(!repetir)
   }
 
-  const alElegir = useEffectEvent((id) => consultar(id))
-  useEffect(() => window.videos.alElegir(id => alElegir(id)), [])
+  const alElegir = useEffectEvent((e) => (e.lista ? abrirLista(e) : consultar(e.id)))
+  useEffect(() => window.videos.alElegir(e => alElegir(e)), [])
 
   const cumplir = useEffectEvent((o) => {
     if (!o.item.clave) setPropio(o.item)
@@ -162,7 +174,14 @@ export default function Videos({ activa, enCulto, orden, manejadorRef }) {
             <button className="btn" onClick={() => agregar()} disabled={ocupado} title="Un video que ya tienes en la computadora"><Icono n="abrir" t={16} />Archivo</button>
           </div>
         </div>
-        <div className="lista">
+        {abierta && (
+          <div className="lista lista-yt">
+            <button className="filtro" onClick={() => setAbierta(null)}><Icono n="volver" t={15} />Volver a mis videos</button>
+            <h3>{abierta.titulo} ({abierta.items.length})</h3>
+            {abierta.items.map(v => fila(v, v.titulo, [v.dur, v.canal].filter(Boolean).join(' · ')))}
+          </div>
+        )}
+        <div className="lista" hidden={Boolean(abierta)}>
           <h3>{lista.sabado ? `Sábado ${diaDe(lista.sabado)}` : 'Este sábado'}</h3>
           {lista.semana.map(s => fila(s, s.nombre, detalle(s), s.serie === 'infantil' && !s.archivo && (
             <button className="mini" disabled={ocupado} onClick={() => agregar('infantil')} title="Usar un archivo para no depender del internet. Se borra al pasar el sábado" aria-label="Usar un archivo de Adoración Infantil"><Icono n="abrir" t={16} /></button>
@@ -203,9 +222,10 @@ export default function Videos({ activa, enCulto, orden, manejadorRef }) {
             </header>
             {(aviso || (enVivo && vivo.error)) && <p className="nota error">{aviso ?? vivo.error}</p>}
             <div className="anuncio-pantalla video-muestra">
-              <button disabled={!fuente} onClick={() => (enVivo && vivo.fase !== 'error' ? alternarVideo() : proyectar())} aria-label={enVivo ? 'Reproducir o pausar' : 'Proyectar el video'}>
+              <button disabled={!fuente} data-vivo={(enVivo && pantalla.abierto && vivo.fase !== 'error') || undefined} data-suena={(enVivo && vivo.fase === 'sonando') || undefined} onClick={() => (enVivo && vivo.fase !== 'error' ? alternarVideo() : proyectar())} aria-label={enVivo ? 'Reproducir o pausar' : 'Proyectar el video'}>
                 {fuente?.yt && <img src={miniatura(fuente.yt)} alt="" />}
                 {fuente?.archivo && <video key={fuente.archivo} src={`media://video/${encodeURIComponent(fuente.archivo)}#t=8`} preload="metadata" muted />}
+                {enVivo && pantalla.abierto && vivo.fase !== 'error' && <EnVivo />}
                 <span className="video-boton"><Icono n={enVivo && ['sonando', 'cargando'].includes(vivo.fase) ? 'pausa' : 'reproducir'} t={34} /></span>
               </button>
             </div>
@@ -223,7 +243,7 @@ export default function Videos({ activa, enCulto, orden, manejadorRef }) {
             <div className="inicio">
               <Icono n="video" t={40} />
               <h1>Elige un video</h1>
-              <p>{ocupado ? 'Un momento' : aviso ?? 'Los de este sábado ya están a la izquierda. Para otros, búscalos en YouTube.'}</p>
+              <p>{ocupado ? 'Un momento' : aviso ?? (abierta ? 'Escoge uno de la lista de la izquierda.' : null) ?? 'Los de este sábado ya están a la izquierda. Para otros, búscalos en YouTube.'}</p>
               <dl>
                 <dt><kbd>Espacio</kbd></dt><dd>Reproducir o pausar</dd>
                 <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Retroceder o adelantar 10 segundos</dd>

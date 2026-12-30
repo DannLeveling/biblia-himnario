@@ -1,12 +1,14 @@
 import Cartel from '../Cartel.jsx'
 import Icono from '../Iconos.jsx'
 import Versiculos from '../Versiculos.jsx'
+import Directo from './Directo.jsx'
 import { pedir } from './conexion.js'
 
 const local = (url) => url.replace('media://', './')
 
-function Vista({ escena, desfase }) {
+function Vista({ escena, desfase, directo, suena }) {
   if (escena.tipo === 'lamina') return <img src={local(escena.imagen)} alt={escena.texto ?? escena.resumen} />
+  if (directo) return <Directo suena={suena} />
   if (escena.tipo === 'video') return escena.imagen ? <img src={escena.imagen} alt={escena.titulo} /> : <span>{escena.titulo}</span>
   if (escena.tipo === 'versiculos') return <Versiculos e={escena} />
   return <Cartel e={escena.fin ? { ...escena, fin: escena.fin - desfase } : escena} />
@@ -28,7 +30,7 @@ export default function Mando({ pc, alTocar }) {
         <span className="luz" /><span className="crece">{abierto ? 'Proyector abierto' : 'Proyector cerrado'}</span><strong>{abierto ? 'Cerrar' : 'Abrir'}</strong>
       </button>
       <button className="mini-pantalla" onClick={alTocar} aria-label={escena ? `En pantalla: ${escena.resumen}` : 'Nada en pantalla'}>
-        {escena ? <Vista escena={escena} desfase={pc.desfase} /> : <span>Aquí verás lo que está en la pantalla</span>}
+        {escena ? <Vista escena={escena} desfase={pc.desfase} directo={Boolean(video && abierto && !video.error && video.fase !== 'cargando')} suena={suena} /> : <span>Aquí verás lo que está en la pantalla</span>}
         {negro && <span className="tapado">Pantalla en negro</span>}
       </button>
       <p className="recorte ahora">{escena?.resumen ?? 'Nada proyectado todavía'}</p>

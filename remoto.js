@@ -42,7 +42,7 @@ function elegirIp(interfaces, salida) {
 }
 
 // `consultas`: funciones que el celular puede llamar; `alOrdenar`: lo demás lo atiende la ventana de la app
-function crear({ clave: inicial, dirApp, rutas, consultas, alOrdenar, guardarImagen, alConectar, alCambiar }) {
+function crear({ clave: inicial, dirApp, rutas, consultas, alOrdenar, guardarImagen, vista, recibirVideo, alConectar, alCambiar }) {
   let clave = inicial
   let servidor = null
   let error = null
@@ -134,6 +134,10 @@ function crear({ clave: inicial, dirApp, rutas, consultas, alOrdenar, guardarIma
       if (ruta === '/icono.png' || ruta.startsWith('/assets/')) return enviarArchivo(res, dirApp, ruta.slice(1), 'max-age=86400')
       if (!esClave(galleta(req))) return responder(res, 403)
       if (ruta === '/estado') return escuchar(req, res, searchParams)
+      if (ruta === '/vista') {
+        const foto = await vista()
+        return foto ? responder(res, 200, foto, 'image/jpeg') : responder(res, 204)
+      }
       if (ruta.startsWith('/lamina/')) return enviarArchivo(res, rutas.laminas, ruta.slice(8), 'private, max-age=86400')
       if (ruta.startsWith('/fondo/')) return enviarArchivo(res, rutas.fondos, ruta.slice(7), 'private, max-age=86400')
       return responder(res, 404)
@@ -148,6 +152,11 @@ function crear({ clave: inicial, dirApp, rutas, consultas, alOrdenar, guardarIma
     if (ruta === '/imagen') {
       const archivo = await guardarImagen(await leerCuerpo(req, 12 * MB))
       return archivo ? json(res, archivo) : responder(res, 400)
+    }
+    if (ruta === '/video') {
+      const de = (k) => searchParams.get(k) ?? ''
+      const d = { id: de('id'), desde: Number(de('desde')), total: Number(de('total')), nombre: de('nombre'), caduca: de('caduca') === 'si' }
+      return json(res, await recibirVideo(d, await leerCuerpo(req, 6 * MB)))
     }
     const cuerpo = JSON.parse((await leerCuerpo(req, MB / 4)).toString('utf8'))
     if (ruta === '/orden') {
