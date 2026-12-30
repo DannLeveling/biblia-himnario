@@ -68,6 +68,7 @@ contextBridge.exposeInMainWorld('remoto', {
 contextBridge.exposeInMainWorld('app', {
   version: llamar('app:version'),
   actualizar: llamar('app:actualizar'),
+  buscar: llamar('app:buscar'),
   alHaberActualizacion: escuchar('app:actualizacion')
 })
 

@@ -70,7 +70,7 @@ export default function App() {
   useEffect(() => {
     window.app.version().then(setVersion)
     window.biblia.versiones().then(setVersiones)
-    return window.app.alHaberActualizacion(lista => setVersion(v => ({ ...v, lista })))
+    return window.app.alHaberActualizacion(e => setVersion(v => ({ ...v, ...e })))
   }, [])
 
   const cambiarVersion = async (id) => {
@@ -148,7 +148,7 @@ export default function App() {
         </div>
 
         <div className="grupo">
-          {version.lista && (actualizando
+          {version.fase === 'lista' && (actualizando
             ? (
               <>
                 <span>Se cerrará un momento</span>
@@ -158,7 +158,7 @@ export default function App() {
               )
             : (
               <button className="btn" onClick={() => setActualizando(true)} title={`Tienes la ${version.actual}. Si no la instalas ahora, se instala sola al cerrar la app.`}>
-                <Icono n="bajada" />Versión {version.lista}
+                <Icono n="bajada" />Versión {version.version}
               </button>
               ))}
           <button
@@ -194,7 +194,7 @@ export default function App() {
           </main>
         )}
       </div>
-      {opciones && <Opciones ir={opciones} celulares={celulares} alCerrar={() => setOpciones(null)} alCambiarVersion={setVersiones} />}
+      {opciones && <Opciones version={version} ir={opciones} celulares={celulares} alCerrar={() => setOpciones(null)} alCambiarVersion={setVersiones} />}
     </div>
   )
 }

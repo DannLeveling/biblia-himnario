@@ -196,7 +196,31 @@ function Versiones({ alCambiar }) {
   )
 }
 
-export default function Opciones({ ir, celulares, alCerrar, alCambiarVersion }) {
+const AVISOS = {
+  buscando: () => 'Buscando actualizaciones.',
+  bajando: v => `Descargando la versión ${v.version}: ${v.porciento} %. Puedes seguir usando la app.`,
+  lista: v => `La versión ${v.version} está lista. Se instala sola al cerrar la app, o ahora si quieres.`,
+  aldia: () => 'Tienes la última versión.',
+  error: () => 'No se pudo buscar o descargar la actualización. Revisa que la computadora tenga internet e inténtalo otra vez.',
+  desarrollo: () => 'Esta copia se abrió con npm start y no se actualiza sola. Las actualizaciones son para la app instalada.'
+}
+
+function Acerca({ version }) {
+  const { fase } = version
+  const ocupado = fase === 'buscando' || fase === 'bajando'
+  return (
+    <section>
+      <h2>Versión y actualizaciones</h2>
+      <p>Biblia e Himnario <strong>{version.actual}</strong></p>
+      {AVISOS[fase] && <p className={`nota${fase === 'error' ? ' error' : ''}`} role="status">{AVISOS[fase](version)}</p>}
+      {fase === 'lista'
+        ? <button className="btn principal" onClick={() => window.app.actualizar()}>Cerrar e instalar ahora</button>
+        : fase !== 'desarrollo' && <button className="btn" disabled={ocupado} onClick={() => window.app.buscar()}>Buscar actualizaciones</button>}
+    </section>
+  )
+}
+
+export default function Opciones({ version, ir, celulares, alCerrar, alCambiarVersion }) {
   const dialogo = useRef(null)
   useEffect(() => { dialogo.current.showModal() }, [])
   const deCelular = ir === 'celular'
@@ -214,6 +238,7 @@ export default function Opciones({ ir, celulares, alCerrar, alCambiarVersion }) 
               <Pantallas />
               <Copias />
               <Versiones alCambiar={alCambiarVersion} />
+              <Acerca version={version} />
             </>
             )}
       </div>
