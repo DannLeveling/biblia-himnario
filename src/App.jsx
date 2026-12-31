@@ -1,22 +1,25 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import Icono from './Iconos.jsx'
 import Anuncio from './Anuncio.jsx'
+import Anuncios from './Anuncios.jsx'
 import Biblia from './Biblia.jsx'
 import Culto from './Culto.jsx'
 import Himnario from './Himnario.jsx'
 import Videos from './Videos.jsx'
 import Opciones from './Opciones.jsx'
-import { esAnuncio, itemCuenta, itemImagen, itemTexto } from './anuncios.js'
+import { cambiarAnuncio } from './anuncioVivo.js'
+import { esAnuncio, itemImagen } from './anuncios.js'
 import {
-  abrirItem, agregar, elegirLista, itemHimno, itemPasaje, listaActual, mover, nombreDe, nuevaLista, quitar, siguienteItem, useCulto
+  abrirItem, elegirLista, eliminarLista, guardarItems, listaActual, mover, nuevaLista, quitar, renombrar, siguienteItem, useCulto
 } from './culto.js'
+import { itemHimno, itemPasaje, nombreDe } from './items.js'
 import { publicar, useOrden } from './ordenes.js'
 import { abrirProyector, alternarNegro, cerrarProyector, usePantalla } from './pantalla.js'
 import { estaEditando } from './util.js'
-import { itemVideo, useVideo } from './video.js'
+import { useVideo } from './video.js'
 import './estilos.css'
 
-const SECCIONES = [['himnario', 'Himnario', 'himno'], ['biblia', 'Biblia', 'biblia'], ['videos', 'Videos', 'video'], ['culto', 'Culto', 'culto']]
+const SECCIONES = [['himnario', 'Himnario', 'himno'], ['biblia', 'Biblia', 'biblia'], ['videos', 'Videos', 'video'], ['anuncios', 'Anuncios', 'letra'], ['culto', 'Culto', 'culto']]
 
 function descripcion({ escena, negro }) {
   if (negro) return 'Pantalla en negro'
@@ -36,11 +39,13 @@ export default function App() {
   const { vivo } = useVideo()
   const { orden } = culto
   const manejadorRef = useRef(null) // teclas de la sección visible
+  const editorRef = useRef(null) // el anuncio que se está editando
 
   // En Culto, su lista reemplaza al panel izquierdo y al lado se ve el himno o el pasaje abierto
   const enCulto = seccion === 'culto'
-  const vista = !enCulto ? seccion : { himno: 'himnario', pasaje: 'biblia', video: 'videos' }[orden?.item.tipo]
-  const anuncio = enCulto && esAnuncio(orden?.item.tipo)
+  const enAnuncios = seccion === 'anuncios'
+  const vista = enAnuncios ? null : !enCulto ? seccion : { himno: 'himnario', pasaje: 'biblia', video: 'videos' }[orden?.item.tipo]
+  const anuncio = (enCulto || enAnuncios) && esAnuncio(orden?.item.tipo) && listaActual(culto)?.items.some(i => i.clave === orden.item.clave)
   const ordenDe = (tipo) => {
     const o = enCulto ? orden : remota
     return o?.item.tipo === tipo ? o : null
@@ -90,14 +95,15 @@ export default function App() {
   // ---- Celular: lo que ve ----
   useEffect(() => { window.remoto.info().then(i => setCelulares(i.conectados)); return window.remoto.alConectar(setCelulares) }, [])
   useEffect(() => { publicar('pantalla', pantalla) }, [pantalla])
+  useEffect(() => { publicar('version', version) }, [version])
   useEffect(() => { publicar('versiones', versiones) }, [versiones])
   useEffect(() => {
     const sigue = siguienteItem(culto)
     publicar('culto', {
       id: culto.id, listas: culto.listas.map(l => ({ id: l.id, nombre: l.nombre })), items: listaActual(culto)?.items ?? [],
-      actual: enCulto ? orden?.item.clave ?? null : null, sigue: sigue && { clave: sigue.clave, nombre: nombreDe(sigue) }
+      actual: enCulto || anuncio ? orden?.item.clave ?? null : null, sigue: sigue && { clave: sigue.clave, nombre: nombreDe(sigue) }
     })
-  }, [culto, orden, enCulto])
+  }, [culto, orden, enCulto, anuncio])
 
   // ---- Celular: lo que pide ----
   const pedir = (item, para) => {
@@ -111,18 +117,13 @@ export default function App() {
   const crearItem = ({ que, ...d }) => ({
     himno: () => itemHimno(d, d.modo),
     pasaje: () => itemPasaje({ id: d.libroId, nombre: d.nombre }, d.capitulo, d.desde, d.hasta),
-    texto: () => ({ ...itemTexto(d.titulo), texto: d.texto, ...(d.fondo && { fondo: d.fondo }) }),
-    cuenta: () => ({ ...itemCuenta(), minutos: d.minutos, musica: d.musica }),
+    item: () => d.item,
     video: () => ({ ...d.item, tipo: 'video' }),
     imagen: () => itemImagen(d.imagen, (listaActual(culto)?.items.filter(i => i.tipo === 'imagen').length ?? 0) + 1)
   })[que]()
   useOrden('himno', ({ id, modo, lamina }) => pedir({ tipo: 'himno', himnoId: id, modo, lamina }, 'himnario'))
   useOrden('pasaje', (p) => pedir({ tipo: 'pasaje', ...p }, 'biblia'))
   useOrden('video', ({ item }) => pedir({ ...item, tipo: 'video' }, 'videos'))
-  useOrden('video-enlace', async ({ texto }) => {
-    const v = await window.videos.guardar(texto)
-    if (!v.error) pedir(itemVideo(v), 'videos')
-  })
   useOrden('mover-pantalla', ({ paso }) => manejadorRef.current?.(paso > 0 ? 'ArrowRight' : 'ArrowLeft'))
   useOrden('proyector', ({ abrir }) => (abrir ? abrirProyector() : cerrarProyector()))
   useOrden('negro', alternarNegro)
@@ -132,13 +133,21 @@ export default function App() {
     if (item) proyectarItem(item)
   })
   useOrden('culto-agregar', async ({ proyectar, ...d }) => {
-    const item = await agregar(crearItem(d))
+    const item = await guardarItems([crearItem(d)])
     if (proyectar) proyectarItem(item)
+  })
+  useOrden('anuncio-editar', ({ clave, parte }) => {
+    const editor = editorRef.current
+    if (editor?.d.clave === clave) return editor.cambiar(parte)
+    const item = listaActual(culto)?.items.find(i => i.clave === clave)
+    if (item) cambiarAnuncio(item, parte)
   })
   useOrden('culto-quitar', ({ clave }) => quitar(clave))
   useOrden('culto-mover', ({ clave, destino }) => mover(clave, destino))
   useOrden('culto-lista', ({ id }) => elegirLista(id))
   useOrden('culto-nueva', nuevaLista)
+  useOrden('culto-renombrar', ({ nombre }) => renombrar(String(nombre)))
+  useOrden('culto-eliminar', ({ id }) => eliminarLista(id))
 
   return (
     <div className="app">
@@ -186,12 +195,20 @@ export default function App() {
 
       <div className="cuerpo">
         {enCulto && <Culto />}
+        {enAnuncios && <Anuncios />}
         {/* Las dos secciones siguen montadas: al volver, todo está donde se dejó */}
         <Himnario activa={vista === 'himnario'} enCulto={enCulto} orden={ordenDe('himno')} manejadorRef={manejadorRef} />
         <Biblia activa={vista === 'biblia'} enCulto={enCulto} orden={ordenDe('pasaje')} manejadorRef={manejadorRef} versiones={versiones} cambiarVersion={cambiarVersion} />
         <Videos activa={vista === 'videos'} enCulto={enCulto} orden={ordenDe('video')} manejadorRef={manejadorRef} />
-        {anuncio && <Anuncio key={orden.item.clave} orden={orden} manejadorRef={manejadorRef} />}
-        {!vista && !anuncio && (
+        {anuncio && <Anuncio key={orden.item.clave} orden={orden} enCulto={enCulto} manejadorRef={manejadorRef} editorRef={editorRef} />}
+        {enAnuncios && !anuncio && (
+          <main className="inicio">
+            <Icono n="letra" t={40} />
+            <h1>Proyecta un anuncio</h1>
+            <p>Elige a la izquierda un texto, una imagen o una cuenta regresiva. Se guarda en la lista del culto.</p>
+          </main>
+        )}
+        {enCulto && !vista && !anuncio && (
           <main className="inicio">
             <Icono n="culto" t={40} />
             <h1>Prepara el orden del culto</h1>

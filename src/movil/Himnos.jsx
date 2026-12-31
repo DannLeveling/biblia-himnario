@@ -1,6 +1,9 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import Icono from '../Iconos.jsx'
+import OpcionesCategoria from '../OpcionesCategoria.jsx'
+import { agrupar, esDe } from '../categorias.js'
 import { haceCuanto, normalizar } from '../util.js'
+import BotonSeguro from './BotonSeguro.jsx'
 import Himno from './Himno.jsx'
 import { datos } from './conexion.js'
 
@@ -25,16 +28,13 @@ export default function Himnos({ pc, himnos, abierto, abrir }) {
   }, [q])
 
   const porId = useMemo(() => new Map(himnos.map(h => [h.id, h])), [himnos])
-  const categorias = useMemo(() => {
-    const vistas = new Map(himnos.filter(h => h.categoria).map(h => [h.categoria, h.categoriaId]))
-    return [...vistas].sort((a, b) => a[1] - b[1]).map(c => c[0])
-  }, [himnos])
+  const grupos = useMemo(() => agrupar(himnos), [himnos])
 
   const lista = useMemo(() => {
     if (forma === 'numero') return himnos.filter(h => String(h.numero).startsWith(numero))
     if (forma === 'favoritos') return himnos.filter(h => marcas.favoritos.includes(h.id))
-    if (forma === 'cantados') return marcas.cantados.filter(c => porId.has(c.id)).map(c => ({ ...porId.get(c.id), linea: haceCuanto(c.fecha) }))
-    const base = himnos.filter(h => (!categoria || h.categoria === categoria))
+    if (forma === 'cantados') return marcas.cantados.filter(c => porId.has(c.id)).map(c => ({ ...porId.get(c.id), linea: `${haceCuanto(c.fecha)}${c.veces > 1 ? `, ${c.veces} veces en total` : ''}` }))
+    const base = himnos.filter(h => esDe(h, categoria))
     if (!q) return base
     const titulos = base.filter(h => h.norm.includes(q))
     const ya = new Set(titulos.map(h => h.id))
@@ -63,8 +63,7 @@ export default function Himnos({ pc, himnos, abierto, abrir }) {
         <div className="fila-busqueda">
           <input type="search" enterKeyHint="search" placeholder="Escribe parte del título o la letra" aria-label="Título o letra" value={texto} onChange={e => setTexto(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.target.blur() }} />
           <select aria-label="Categoría" value={categoria} onChange={e => setCategoria(e.target.value)}>
-            <option value="">Todas las categorías</option>
-            {categorias.map(c => <option key={c}>{c}</option>)}
+            <OpcionesCategoria grupos={grupos} total={himnos.length} />
           </select>
         </div>
       )}
@@ -87,6 +86,7 @@ export default function Himnos({ pc, himnos, abierto, abrir }) {
             </button>
           ))}
           {himnos.length > 0 && !lista.length && <p className="vacio">{VACIO[forma] ?? 'Ningún himno coincide.'}</p>}
+          {forma === 'cantados' && lista.length > 0 && <div className="botones al-final"><BotonSeguro nombre="Borrar historial" hacer={async () => { await datos('marcas:borrarHistorial', 'himno').catch(() => {}); leerMarcas() }} /></div>}
         </div>
       </div>
     </>

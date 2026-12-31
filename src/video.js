@@ -3,11 +3,12 @@ import { useSyncExternalStore } from 'react'
 import { alOrden, publicar } from './ordenes.js'
 import { transmitir } from './captura.js'
 import { abrirProyector, alCambiarPantalla, limpiarPantalla, mostrar } from './pantalla.js'
+import { curva } from './util.js'
 
 let estado = {
   vivo: null, // { vez, item, fase, pos, dur, error }
   lista: { semana: [], guardados: [], archivos: [] },
-  volumen: Number(localStorage.getItem('volumen-video') ?? 1)
+  volumen: Number(localStorage.getItem('nivel-video') ?? Math.sqrt(localStorage.getItem('volumen-video') ?? 1)) // de 0 a 1 en la barra
 }
 const oyentes = new Set()
 const cambiar = (parte) => {
@@ -22,7 +23,7 @@ export const useVideo = () =>
 
 const recibir = (lista) => {
   cambiar({ lista })
-  publicar('videos', { sabado: lista.sabado, semana: lista.semana, guardados: lista.guardados, archivos: lista.archivos })
+  publicar('videos', { sabado: lista.sabado, semana: lista.semana, guardados: lista.guardados, archivos: lista.archivos, auto: lista.auto, revisando: lista.revisando, sinRed: lista.sinRed })
 }
 window.videos.estado().then(recibir)
 window.videos.alCambiar(recibir)
@@ -60,7 +61,7 @@ export function proyectarVideo(item) {
   if (!f) return false
   const vez = Date.now()
   cambiar({ vivo: { vez, item, fase: 'cargando', pos: 0, dur: 0 } })
-  const { volumen } = estado
+  const volumen = curva(estado.volumen)
   mostrar({
     tipo: 'video', vez, titulo: item.titulo, resumen: item.titulo, volumen, repetir: Boolean(item.repetir),
     ...(f.yt
@@ -83,9 +84,9 @@ export function irVideo(t) {
 }
 export const saltarVideo = (seg) => irVideo((estado.vivo?.pos ?? 0) + seg)
 export function volumenVideo(volumen) {
-  localStorage.setItem('volumen-video', volumen)
+  localStorage.setItem('nivel-video', volumen)
   cambiar({ volumen })
-  mandar('volumen', volumen)
+  mandar('volumen', curva(volumen))
   contar()
 }
 export function repetirVideo(repetir) {

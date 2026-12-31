@@ -7,11 +7,12 @@ import Biblia from './Biblia.jsx'
 import Culto from './Culto.jsx'
 import Himnos from './Himnos.jsx'
 import Mando from './Mando.jsx'
+import Opciones from './Opciones.jsx'
 import Videos from './Videos.jsx'
 import { datos, usePC } from './conexion.js'
 import './movil.css'
 
-const SECCIONES = [['culto', 'Culto', 'culto'], ['himnos', 'Himnos', 'himno'], ['biblia', 'Biblia', 'biblia'], ['videos', 'Videos', 'video'], ['anuncios', 'Anuncios', 'letra']]
+const SECCIONES = [['culto', 'Culto', 'culto'], ['himnos', 'Himnos', 'himno'], ['biblia', 'Biblia', 'biblia'], ['videos', 'Videos', 'video'], ['anuncios', 'Anuncios', 'letra'], ['opciones', 'Opciones', 'opciones']]
 
 const pantallaCompleta = async () => {
   if (document.fullscreenElement) return document.exitFullscreen()
@@ -25,6 +26,7 @@ export default function Movil() {
   const [himnos, setHimnos] = useState([])
   const [libros, setLibros] = useState([])
   const [abierto, setAbierto] = useState(null) // himno que se está viendo
+  const [anuncio, setAnuncio] = useState(null) // anuncio que se está editando
 
   useEffect(() => {
     if (!pc.sesion) return
@@ -68,11 +70,12 @@ export default function Movil() {
       </nav>
 
       <main className="contenido">
-        <div hidden={seccion !== 'culto'} className="vista"><Culto pc={pc} ir={ir} /></div>
+        <div hidden={seccion !== 'culto'} className="vista"><Culto pc={pc} himnos={himnos} libros={libros} ir={ir} editarAnuncio={clave => { setAnuncio(clave); ir('anuncios') }} /></div>
         <div hidden={seccion !== 'himnos'} className="vista"><Himnos pc={pc} himnos={himnos} abierto={abierto} abrir={setAbierto} /></div>
         <div hidden={seccion !== 'biblia'} className="vista"><Biblia pc={pc} libros={libros} /></div>
         <div hidden={seccion !== 'videos'} className="vista"><Videos pc={pc} /></div>
-        <div hidden={seccion !== 'anuncios'} className="vista"><Anuncios /></div>
+        <div hidden={seccion !== 'anuncios'} className="vista"><Anuncios pc={pc} editar={anuncio} alEditar={setAnuncio} /></div>
+        <div hidden={seccion !== 'opciones'} className="vista"><Opciones pc={pc} activa={seccion === 'opciones'} /></div>
       </main>
 
       <Mando pc={pc} alTocar={irALoProyectado} />

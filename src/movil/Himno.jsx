@@ -3,12 +3,12 @@ import Icono from '../Iconos.jsx'
 import { MODOS, urlLamina } from '../laminas.js'
 import { formatoTiempo } from '../util.js'
 import BotonAgregar from './BotonAgregar.jsx'
+import VolumenMovil from './Volumen.jsx'
 import { datos, pedir } from './conexion.js'
 
 function Audio({ himno, volumen }) {
   const [ahora, setAhora] = useState(Date.now)
   const [arrastre, setArrastre] = useState(null) // se mueve la barra sin soltar
-  const [nivel, setNivel] = useState(null)
   useEffect(() => {
     if (!himno.sonando) return
     const id = setInterval(() => setAhora(Date.now()), 400)
@@ -20,18 +20,14 @@ function Audio({ himno, volumen }) {
     pedir('musica', { hacer: 'buscar', t: arrastre - himno.desfase })
     setArrastre(null)
   }
-  const soltarNivel = () => {
-    if (nivel !== null) pedir('volumen', { nivel })
-    setNivel(null)
-  }
   return (
     <div className="audio">
       <button className="redondo" aria-label={himno.sonando ? 'Pausar' : 'Reproducir'} onClick={() => pedir('musica', { hacer: 'alternar' })}><Icono n={himno.sonando ? 'pausa' : 'reproducir'} t={22} /></button>
       <span className="tiempo">{formatoTiempo(pos)}</span>
       <input type="range" aria-label="Posición de la música" min="0" max={himno.dur || 1} step="0.5" value={pos} onChange={e => setArrastre(Number(e.target.value))} onPointerUp={soltar} onTouchEnd={soltar} />
       <button className="btn" disabled={!himno.sonando} onClick={() => pedir('musica', { hacer: 'terminar' })}><Icono n="desvanecer" t={18} />Terminar suave</button>
-      <Icono n="volumen" t={18} />
-      <input className="nivel" type="range" aria-label="Volumen" min="0" max="1" step="0.05" value={nivel ?? volumen} onChange={e => setNivel(Number(e.target.value))} onPointerUp={soltarNivel} onTouchEnd={soltarNivel} />
+      <button className="btn icono" aria-pressed={himno.sincronizar} aria-label={himno.sincronizar ? 'La letra sigue al audio' : 'La letra se mueve a mano'} onClick={() => pedir('sincronizar', { si: !himno.sincronizar })}><Icono n="enlace" /></button>
+      <VolumenMovil nivel={volumen} mandar={nivel => pedir('volumen', { nivel }, false)} />
     </div>
   )
 }

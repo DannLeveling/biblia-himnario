@@ -30,7 +30,9 @@ Flechas o control de presentaciones: diapositiva anterior/siguiente. Espacio: re
 En Opciones, «Guardar copia» crea un archivo `.himnario` con los tiempos corregidos, las listas y los favoritos; «Abrir copia» lo importa en la otra. El botón «Enviar» de una lista guarda solo esa lista.
 
 ## App del celular
-El icono del celular, arriba a la derecha, muestra un código QR. Al escanearlo, el celular abre `movil.html` (código en `src/movil/`), que entrega la propia PC (puerto 8642); no hay que instalar nada. Funciona desde cualquier red por un puente propio en Cloudflare (la app se conecta con `internet.js`; `nube/` se publica con `npx wrangler deploy` y su dirección pública, `nube/pagina/`, con `npx wrangler pages deploy --branch main`), con una dirección fija por computadora, o por el mismo wifi si no hay internet. Desde ahí se manejan himnos, Biblia, culto, anuncios y proyector.
+El icono del celular, arriba a la derecha, muestra un código QR. Al escanearlo, el celular abre `movil.html` (código en `src/movil/`), que entrega la propia PC (puerto 8642); no hay que instalar nada. Funciona desde cualquier red por un puente propio en Cloudflare (la app se conecta con `internet.js`; `nube/` se publica con `npx wrangler deploy` y su dirección pública, `nube/pagina/`, con `npx wrangler pages deploy --branch main`), con una dirección fija por computadora, o por el mismo wifi si no hay internet. Desde ahí se maneja lo mismo que en la PC, salvo ajustar tiempos, guardar copias y agregar versiones de la Biblia.
+
+Al agregar una función en la PC, agrégala también en el celular: las órdenes van con `pedir` y `useOrden`, y las consultas con `datos` y `compartir` (en `main.js`).
 
 `remoto.js` solo da datos a quien tenga la clave del código. Las órdenes llegan a la ventana de la app por `src/ordenes.js` (`useOrden` las atiende y `publicar` cuenta el estado).
 

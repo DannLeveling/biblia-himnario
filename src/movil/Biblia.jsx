@@ -1,27 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
 import Icono from '../Iconos.jsx'
-import { COLORES, TAMANOS, cssFondo } from '../aspecto.js'
+import { TAMANOS } from '../aspecto.js'
 import { leerCita } from '../citas.js'
 import { haceCuanto } from '../util.js'
 import BotonAgregar from './BotonAgregar.jsx'
+import BotonSeguro from './BotonSeguro.jsx'
+import Fondos from './Fondos.jsx'
 import { datos, pedir } from './conexion.js'
 
-function Aspecto({ pc, cerrar }) {
-  const [imagenes, setImagenes] = useState([])
-  const [oscuro, setOscuro] = useState(null)
-  useEffect(() => { datos('fondo:listar').then(setImagenes).catch(() => {}) }, [])
+function Aspecto({ pc, cerrar, previa, cambiarPrevia }) {
   const e = pc.aspecto
-  const poner = (parte) => pedir('aspecto', { parte })
-  const soltar = () => {
-    if (oscuro !== null) poner({ oscuro })
-    setOscuro(null)
-  }
+  const poner = (parte) => pedir('aspecto', { parte }, false)
   return (
     <>
       <header className="cabeza"><button className="btn icono" onClick={cerrar} aria-label="Volver"><Icono n="volver" /></button><h1>Letra y fondo</h1></header>
       <div className="lista ajustes">
         <h2>Tamaño de letra</h2>
         <div className="fichas">{TAMANOS.map(([id, nombre]) => <button key={id} aria-pressed={e?.tamano === id} onClick={() => poner({ tamano: id })}>{nombre[0].toUpperCase() + nombre.slice(1)}</button>)}</div>
+        <div className="fichas" role="group" aria-label="Alineación">
+          {[['center', 'centrado', 'Centrado'], ['left', 'letra', 'A la izquierda']].map(([id, icono, nombre]) => <button key={id} aria-pressed={e?.alinear === id} onClick={() => poner({ alinear: id })}><Icono n={icono} />{nombre}</button>)}
+        </div>
+        <label className="opcion"><input type="checkbox" checked={Boolean(e?.version)} onChange={x => poner({ version: x.target.checked })} />Mostrar la versión junto a la cita</label>
+        <label className="opcion"><input type="checkbox" checked={previa} onChange={x => cambiarPrevia(x.target.checked)} />Elegir el versículo antes de proyectarlo</label>
         {pc.versiones.versiones.length > 1 && (
           <>
             <h2>Versión</h2>
@@ -29,12 +29,7 @@ function Aspecto({ pc, cerrar }) {
           </>
         )}
         <h2>Fondo</h2>
-        <div className="fondos">
-          {[...imagenes.map(i => [i, 'Imagen']), ...COLORES].map(([id, nombre]) => (
-            <button key={id} aria-label={nombre} aria-pressed={e?.fondo === id} style={cssFondo(id, 0)} onClick={() => poner({ fondo: id })} />
-          ))}
-        </div>
-        <label className="deslizar"><span>Oscurecer fondo</span><input type="range" min="0" max="90" step="5" value={oscuro ?? e?.oscuro ?? 60} onChange={x => setOscuro(Number(x.target.value))} onPointerUp={soltar} onTouchEnd={soltar} /></label>
+        <Fondos fondo={e?.fondo} oscuro={e?.oscuro} poner={poner} />
       </div>
     </>
   )
@@ -50,10 +45,13 @@ export default function Biblia({ pc, libros }) {
   const [texto, setTexto] = useState('')
   const [resultado, setResultado] = useState({ aviso: '', filas: [] })
   const [marcas, setMarcas] = useState({ favoritos: [], leidos: [] })
+  const [previa, setPrevia] = useState(() => localStorage.getItem('previa-movil') === 'si') // tocar elige, y un botón proyecta
+  const [elegido, setElegido] = useState(null) // { desde, hasta }
   const lista = useRef(null)
   const enPC = pc.biblia
   const { activa } = pc.versiones
 
+  const leerMarcas = () => datos('marcas:biblia').then(setMarcas).catch(() => {})
   const abrirLibro = async (l) => {
     const caps = await datos('biblia:capitulos', l.id)
     setLibro(l)
@@ -67,6 +65,7 @@ export default function Biblia({ pc, libros }) {
     setLibro(l)
     setCapitulo(cap)
     setDesde(null)
+    setElegido(null)
     setOtra(null)
   }
   const proyectar = (l, num, a, z) => pedir('pasaje', { libroId: l.id, capitulo: num, desde: Math.min(a, z), hasta: Math.max(a, z) })
@@ -76,6 +75,19 @@ export default function Biblia({ pc, libros }) {
     setCapitulos(caps)
     await abrirCapitulo(l, caps.find(c => c.numero === num))
     if (a) proyectar(l, num, a, z ?? a)
+  }
+
+  // Capítulo de al lado, aunque sea de otro libro
+  const indice = capitulos.findIndex(c => c.id === capitulo?.id)
+  const vecino = async (paso) => {
+    if (capitulos[indice + paso]) await abrirCapitulo(libro, capitulos[indice + paso])
+    else {
+      const l = libros[libros.indexOf(libro) + paso]
+      const caps = await datos('biblia:capitulos', l.id)
+      setCapitulos(caps)
+      await abrirCapitulo(l, paso > 0 ? caps[0] : caps.at(-1))
+    }
+    lista.current?.scrollTo(0, 0)
   }
 
   // El celular sigue a la PC cuando pasa de capítulo con «Siguiente»
@@ -98,7 +110,9 @@ export default function Biblia({ pc, libros }) {
   }, [claveVivo, libros, activa])
 
   const esElCapitulo = vivo && enPC.libroId === libro?.id && enPC.capitulo === capitulo?.numero
-  const marcado = (n) => (esElCapitulo && n >= enPC.desde && n <= enPC.hasta) || n === desde
+  const dentro = (r, n) => Boolean(r) && n >= r.desde && n <= r.hasta
+  const marcado = (n) => (elegido ? dentro(elegido, n) : esElCapitulo && dentro(enPC, n)) || n === desde
+  const pasaje = elegido ?? (esElCapitulo ? enPC : null)
   const primero = esElCapitulo ? enPC.desde : null
   useEffect(() => {
     lista.current?.querySelector(`[data-n="${primero}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
@@ -106,7 +120,9 @@ export default function Biblia({ pc, libros }) {
 
   const tocar = (n) => {
     if (desde === 0) return setDesde(n)
-    proyectar(libro, capitulo.numero, desde ?? n, n)
+    const a = desde ?? n
+    if (previa) setElegido({ desde: Math.min(a, n), hasta: Math.max(a, n) })
+    else proyectar(libro, capitulo.numero, a, n)
     setDesde(null)
   }
 
@@ -138,7 +154,7 @@ export default function Biblia({ pc, libros }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [texto, libros])
 
-  if (otra === 'aspecto') return <Aspecto pc={pc} cerrar={() => setOtra(null)} />
+  if (otra === 'aspecto') return <Aspecto pc={pc} cerrar={() => setOtra(null)} previa={previa} cambiarPrevia={si => { localStorage.setItem('previa-movil', si ? 'si' : 'no'); setPrevia(si); setElegido(null) }} />
 
   if (otra === 'buscar') {
     return (
@@ -169,18 +185,18 @@ export default function Biblia({ pc, libros }) {
         <header className="cabeza"><button className="btn icono" onClick={() => setOtra(null)} aria-label="Volver"><Icono n="volver" /></button><h1>Favoritos y leídos</h1></header>
         <div className="lista dos">
           <section><h2>Favoritos</h2>{marcas.favoritos.map(fila)}{!marcas.favoritos.length && <p className="vacio">Proyecta un pasaje y toca la estrella.</p>}</section>
-          <section><h2>Leídos hace poco</h2>{marcas.leidos.map(fila)}{!marcas.leidos.length && <p className="vacio">Todavía nada.</p>}</section>
+          <section><h2>Leídos hace poco</h2>{marcas.leidos.map(fila)}{!marcas.leidos.length && <p className="vacio">Todavía nada.</p>}{marcas.leidos.length > 0 && <div className="botones al-final"><BotonSeguro nombre="Borrar historial" hacer={async () => { await datos('marcas:borrarHistorial', 'versiculo').catch(() => {}); leerMarcas() }} /></div>}</section>
         </div>
       </>
     )
   }
 
-  const leerMarcas = () => datos('marcas:biblia').then(setMarcas).catch(() => {})
+  const letraYFondo = <button className={`btn corto ${pasaje && capitulo ? 'icono' : ''}`} aria-label="Letra y fondo" onClick={() => setOtra('aspecto')}><Icono n="imagen" />{!(pasaje && capitulo) && <span>Letra y fondo</span>}</button>
   const herramientas = (
     <>
       <button className="btn" onClick={() => setOtra('buscar')}><Icono n="buscar" />Buscar</button>
       <button className="btn icono" aria-label="Favoritos y leídos" onClick={() => { leerMarcas(); setOtra('marcas') }}><Icono n="estrella" /></button>
-      <button className="btn icono" aria-label="Letra y fondo" onClick={() => setOtra('aspecto')}><Icono n="opciones" /></button>
+      {letraYFondo}
     </>
   )
 
@@ -198,7 +214,7 @@ export default function Biblia({ pc, libros }) {
   if (!capitulo) {
     return (
       <>
-        <header className="cabeza"><button className="btn icono" onClick={() => setLibro(null)} aria-label="Ver los libros"><Icono n="volver" /></button><h1>{libro.nombre}: elige el capítulo</h1></header>
+        <header className="cabeza"><button className="btn icono" onClick={() => setLibro(null)} aria-label="Ver los libros"><Icono n="volver" /></button><h1>{libro.nombre}: elige el capítulo</h1>{letraYFondo}</header>
         <div className="lista cuadros" data-grupo={libro.grupo}>
           {capitulos.map(c => <button key={c.id} onClick={() => abrirCapitulo(libro, c)}>{c.numero}</button>)}
         </div>
@@ -212,21 +228,37 @@ export default function Biblia({ pc, libros }) {
         <button className="btn icono" onClick={() => { if (capitulos.length > 1) setCapitulo(null); else setLibro(null) }} aria-label="Ver los capítulos"><Icono n="volver" /></button>
         <h1>{libro.nombre.length > 9 ? libro.corto : libro.nombre} {capitulo.numero}</h1>
         <button className="btn" aria-pressed={desde !== null} onClick={() => setDesde(desde === null ? 0 : null)}><Icono n="rango" />{desde === null ? 'Varios' : desde ? 'Toca el último' : 'Toca el primero'}</button>
-        {esElCapitulo && (
+        {pasaje && (
           <>
-            <button className="btn icono" aria-label="Guardar en favoritos" onClick={async () => { await datos('marcas:alternar', 'versiculo', versiculos.find(v => v.numero === enPC.desde).id, String(enPC.hasta)); leerMarcas() }}>
-              <Icono n={marcas.favoritos.some(f => f.libroId === libro.id && f.capitulo === capitulo.numero && f.desde === enPC.desde && f.hasta === enPC.hasta) ? 'estrellaLlena' : 'estrella'} />
+            <button className="btn icono" aria-label="Guardar en favoritos" onClick={async () => { await datos('marcas:alternar', 'versiculo', versiculos.find(v => v.numero === pasaje.desde).id, String(pasaje.hasta)); leerMarcas() }}>
+              <Icono n={marcas.favoritos.some(f => f.libroId === libro.id && f.capitulo === capitulo.numero && f.desde === pasaje.desde && f.hasta === pasaje.hasta) ? 'estrellaLlena' : 'estrella'} />
             </button>
-            <BotonAgregar item={{ que: 'pasaje', libroId: libro.id, nombre: libro.nombre, capitulo: enPC.capitulo, desde: enPC.desde, hasta: enPC.hasta }} />
+            <BotonAgregar item={{ que: 'pasaje', libroId: libro.id, nombre: libro.nombre, capitulo: capitulo.numero, desde: pasaje.desde, hasta: pasaje.hasta }} />
           </>
         )}
-        {esElCapitulo ? <button className="btn icono" aria-label="Buscar" onClick={() => setOtra('buscar')}><Icono n="buscar" /></button> : herramientas}
+        {pasaje
+          ? (
+            <>
+              <button className="btn icono" aria-label="Buscar" onClick={() => setOtra('buscar')}><Icono n="buscar" /></button>
+              {letraYFondo}
+            </>
+            )
+          : herramientas}
       </header>
       <div className="lista versos" ref={lista}>
         {versiculos.map(v => (
           <button key={v.id} data-n={v.numero} aria-current={marcado(v.numero) || undefined} onClick={() => tocar(v.numero)}><b>{v.numero}</b><span>{v.texto}</span></button>
         ))}
+        <div className="botones al-final">
+          <button className="btn" disabled={!indice && libro === libros[0]} onClick={() => vecino(-1)}><Icono n="anterior" />Capítulo anterior</button>
+          <button className="btn" disabled={indice === capitulos.length - 1 && libro === libros.at(-1)} onClick={() => vecino(1)}>Capítulo siguiente<Icono n="siguiente" /></button>
+        </div>
       </div>
+      {elegido && (
+        <button className="btn principal proyectar-elegido" onClick={() => { proyectar(libro, capitulo.numero, elegido.desde, elegido.hasta); setElegido(null) }}>
+          <Icono n="pantalla" />Proyectar {libro.nombre} {capitulo.numero}:{elegido.desde}{elegido.hasta > elegido.desde && `-${elegido.hasta}`}
+        </button>
+      )}
     </>
   )
 }

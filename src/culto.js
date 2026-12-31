@@ -64,9 +64,13 @@ export const eliminarLista = (id) => enFila(async () => {
 
 // Los anuncios se abren al agregarlos, para completarlos
 export async function agregar(...items) {
+  const ultimo = await guardarItems(items)
+  if (esAnuncio(ultimo.tipo)) abrirItem(ultimo)
+}
+// Sin abrir nada: lo que se agrega desde el celular no debe cortar lo que está sonando
+export async function guardarItems(items) {
   const nuevos = items.map(i => ({ ...i, clave: crypto.randomUUID() }))
   await editar(l => ({ items: [...l.items, ...nuevos] }), true)
-  if (esAnuncio(nuevos.at(-1)?.tipo)) abrirItem(nuevos.at(-1))
   return nuevos.at(-1)
 }
 export const quitar = (clave) => editar(l => ({ items: l.items.filter(i => i.clave !== clave) }))
@@ -96,11 +100,3 @@ export function siguienteItem(e = estado) {
   const i = items.findIndex(x => x.clave === e.orden?.item.clave)
   return items.slice(i + 1).find(x => x.tipo !== 'nota') ?? null
 }
-
-export const nombreDe = (i) => (i.tipo === 'himno' ? `${i.numero}. ${i.titulo}` : i.titulo || i.texto?.split('\n')[0] || 'Anuncio sin título')
-
-export const itemHimno = (h, modo) => ({ tipo: 'himno', himnoId: h.id, numero: h.numero, titulo: h.titulo, modo })
-export const itemPasaje = (libro, capitulo, desde, hasta) => ({
-  tipo: 'pasaje', libroId: libro.id, capitulo, desde, hasta,
-  titulo: `${libro.nombre} ${capitulo}${desde ? `:${desde}${hasta > desde ? `-${hasta}` : ''}` : ''}`
-})

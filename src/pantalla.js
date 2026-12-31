@@ -18,6 +18,7 @@ export const usePantalla = () =>
     return () => oyentes.delete(fn)
   }, () => estado)
 
+export const leerPantalla = () => estado
 export const alCambiarPantalla = (fn) => { oyentes.add(() => fn(estado)) }
 
 export function mostrar(escena) {

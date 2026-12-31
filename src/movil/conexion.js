@@ -10,7 +10,7 @@ const clave = window.location.hash.slice(1) || localStorage.getItem(CLAVE) || ''
 if (clave) localStorage.setItem(CLAVE, clave)
 
 // `red`: conectando | lista | perdida | clave (el código ya no sirve)
-let estado = { red: 'conectando', desfase: 0, pantalla: {}, himno: null, biblia: null, culto: { listas: [], items: [] }, aspecto: null, versiones: { activa: 0, versiones: [] }, volumen: 1, video: null, videos: { semana: [], guardados: [], archivos: [] } }
+let estado = { red: 'conectando', desfase: 0, pantalla: {}, himno: null, biblia: null, culto: { listas: [], items: [] }, aspecto: null, versiones: { activa: 0, versiones: [] }, volumen: 1, version: {}, video: null, videos: { semana: [], guardados: [], archivos: [] } }
 const oyentes = new Set()
 const cambiar = (parte) => {
   estado = { ...estado, ...parte }
@@ -87,13 +87,13 @@ export const pedir = (accion, resto = {}, vibrar = true) => {
 }
 
 // Manda un video del celular por partes. Si la conexión se corta, repite desde donde quedó
-export async function subirVideo(archivo, { caduca, seguir, alAvanzar }) {
+export async function subirVideo(archivo, { caduca, serie, seguir, alAvanzar }) {
   const TROZO = 2 * 1024 * 1024
   const id = Math.random().toString(36).slice(2, 12).padEnd(8, '0')
   let desde = 0
   let fallos = 0
   while (seguir()) {
-    const q = new URLSearchParams({ id, desde, total: archivo.size, nombre: archivo.name, caduca: caduca ? 'si' : 'no' })
+    const q = new URLSearchParams({ id, desde, total: archivo.size, nombre: archivo.name, caduca: caduca ? 'si' : 'no', serie: serie ?? '' })
     let r
     try {
       r = await (await enviar(`./video?${q}`, archivo.slice(desde, desde + TROZO))).json()
@@ -111,7 +111,7 @@ export async function subirVideo(archivo, { caduca, seguir, alAvanzar }) {
 }
 
 // Achica la foto en el celular antes de mandarla
-export async function subirFoto(archivo) {
+export async function subirFoto(archivo, esFondo = false) {
   const url = URL.createObjectURL(archivo)
   try {
     const img = new Image()
@@ -123,7 +123,7 @@ export async function subirFoto(archivo) {
     lienzo.height = Math.round(img.naturalHeight * escala)
     lienzo.getContext('2d').drawImage(img, 0, 0, lienzo.width, lienzo.height)
     const foto = await new Promise(resolve => lienzo.toBlob(resolve, 'image/jpeg', 0.88))
-    return await (await enviar('./imagen', foto)).json()
+    return await (await enviar(`./imagen${esFondo ? '?para=fondo' : ''}`, foto)).json()
   } finally {
     URL.revokeObjectURL(url)
   }

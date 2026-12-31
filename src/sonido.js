@@ -1,4 +1,5 @@
 import { alCambiarPantalla } from './pantalla.js'
+import { crearRampa } from './util.js'
 
 const bajando = new WeakMap()
 
@@ -36,13 +37,15 @@ const siguiente = async () => {
   musica.play().catch(() => {})
 }
 
+const rampa = crearRampa(v => { if (musica) musica.volume = v })
+
 export function ponerMusica(nivel, fin) {
   volumen = nivel
   clearTimeout(corte)
   corte = setTimeout(() => quitarMusica(5000), Math.max(0, fin - Date.now() - 5000))
   if (musica) {
     cancelarDesvanecer(musica)
-    musica.volume = volumen
+    rampa(musica.volume, volumen)
     return
   }
   musica = new Audio()

@@ -150,12 +150,12 @@ function crear({ clave: inicial, dirApp, rutas, consultas, alOrdenar, guardarIma
       return responder(res, 204, '', 'text/plain', 'no-store', { 'Set-Cookie': `clave=${clave}; ${lugar}; Max-Age=31536000; HttpOnly; SameSite=Strict` })
     }
     if (ruta === '/imagen') {
-      const archivo = await guardarImagen(await leerCuerpo(req, 12 * MB))
+      const archivo = await guardarImagen(await leerCuerpo(req, 12 * MB), searchParams.get('para') === 'fondo')
       return archivo ? json(res, archivo) : responder(res, 400)
     }
     if (ruta === '/video') {
       const de = (k) => searchParams.get(k) ?? ''
-      const d = { id: de('id'), desde: Number(de('desde')), total: Number(de('total')), nombre: de('nombre'), caduca: de('caduca') === 'si' }
+      const d = { id: de('id'), desde: Number(de('desde')), total: Number(de('total')), nombre: de('nombre'), caduca: de('caduca') === 'si', serie: de('serie') || null }
       return json(res, await recibirVideo(d, await leerCuerpo(req, 6 * MB)))
     }
     const cuerpo = JSON.parse((await leerCuerpo(req, MB / 4)).toString('utf8'))

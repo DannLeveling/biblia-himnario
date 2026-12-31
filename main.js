@@ -180,7 +180,7 @@ compartir('marcas:alternar', (_, tipo, id, nota = null) => {
   const borrado = sql('DELETE FROM favoritos WHERE tipo = ? AND referencia_id = ? AND nota IS ?').run(tipo, id, nota)
   if (!borrado.changes) sql('INSERT INTO favoritos (tipo, referencia_id, nota) VALUES (?, ?, ?)').run(tipo, id, nota)
 })
-ipcMain.handle('marcas:borrarHistorial', (_, tipo) => { sql('DELETE FROM historial WHERE tipo = ?').run(tipo) })
+compartir('marcas:borrarHistorial', (_, tipo) => { sql('DELETE FROM historial WHERE tipo = ?').run(tipo) })
 
 // ===================== FONDOS DE LA BIBLIA =====================
 const ES_IMAGEN = /\.(jpe?g|png|webp)$/i
@@ -226,12 +226,13 @@ ipcMain.handle('fondo:agregar', async (_, anuncio = false) => {
     }
   }
   if (malas.length) dialog.showErrorBox('No se pudieron usar algunas imágenes', `Están dañadas o no son imágenes:\n${malas.join('\n')}`)
+  if (nuevas.length && !anuncio) avisar('fondo:cambio')
   return nuevas
 })
 
-ipcMain.handle('fondo:quitar', async (_, archivo) => {
+compartir('fondo:quitar', async (_, archivo) => {
   if (!(await listarFondos()).includes(archivo)) return false
-  return shell.trashItem(path.join(DIR_FONDOS, archivo)).then(() => true, () => false)
+  return shell.trashItem(path.join(DIR_FONDOS, archivo)).then(() => { avisar('fondo:cambio'); return true }, () => false)
 })
 
 // ===================== LISTAS DEL CULTO =====================
@@ -314,7 +315,7 @@ function pantallaElegida() {
   return todas.find(d => d.id === guardada.id) ?? todas.find(d => d.label && d.label === guardada.label) ?? null
 }
 
-ipcMain.handle('proyector:pantallas', () => {
+compartir('proyector:pantallas', () => {
   const propia = ventana && screen.getDisplayMatching(ventana.getBounds()).id
   const elegida = pantallaElegida()?.id ?? null
   return {
@@ -325,7 +326,7 @@ ipcMain.handle('proyector:pantallas', () => {
     }))
   }
 })
-ipcMain.handle('proyector:elegirPantalla', (_, id) => {
+compartir('proyector:elegirPantalla', (_, id) => {
   const d = screen.getAllDisplays().find(x => x.id === id)
   guardarConfig('pantalla_proyector', JSON.stringify(d ? { id: d.id, label: d.label } : null), 'Pantalla donde se proyecta')
   if (!proyector) return
@@ -333,7 +334,7 @@ ipcMain.handle('proyector:elegirPantalla', (_, id) => {
   proyector.close()
 })
 // Muestra un momento el número de cada pantalla
-ipcMain.handle('proyector:identificar', () => {
+compartir('proyector:identificar', () => {
   screen.getAllDisplays().forEach((d, i) => {
     const w = new BrowserWindow({
       x: d.bounds.x + 60, y: d.bounds.y + 60, width: 260, height: 260, frame: false, focusable: false, alwaysOnTop: true,
@@ -410,20 +411,20 @@ function fotoDelProyector() {
 // ===================== VIDEOS =====================
 const cederInternet = () => video.ceder(Boolean(buscador || (proyector && escena.youtube)))
 compartir('videos:estado', () => video.estado())
-ipcMain.handle('videos:revisar', () => video.revisar())
-ipcMain.handle('videos:consultar', (_, texto) => video.consultar(texto))
+compartir('videos:revisar', () => { video.revisar() })
+compartir('videos:consultar', (_, texto) => video.consultar(texto))
 compartir('videos:explorar', (_, que) => video.explorar(que))
 compartir('videos:guardar', (_, texto) => video.guardar(texto))
 compartir('videos:quitarGuardado', (_, id) => video.quitarGuardado(id))
-ipcMain.handle('videos:auto', (_, si) => video.ponerAuto(si))
-ipcMain.handle('videos:caducar', (_, archivo, si) => video.caducar(archivo, si))
+compartir('videos:auto', (_, si) => video.ponerAuto(si))
+compartir('videos:caducar', (_, archivo, si) => video.caducar(archivo, si))
 ipcMain.handle('videos:agregar', async (_, serie = null) => {
   const r = await dialog.showOpenDialog(ventana, {
     title: 'Agregar un video', properties: ['openFile'], filters: [{ name: 'Videos', extensions: videos.EXTENSIONES }]
   })
   return r.canceled ? null : video.agregar(r.filePaths[0], serie)
 })
-ipcMain.handle('videos:quitarArchivo', async (_, archivo) => {
+compartir('videos:quitarArchivo', async (_, archivo) => {
   const ruta = video.rutaDe(archivo)
   if (!ruta) return true
   const fuera = await shell.trashItem(ruta).then(() => true, () => !fs.existsSync(ruta))
@@ -474,13 +475,14 @@ function iniciarControl() {
     alCambiar: () => avisar('remoto:info', infoControl()),
     vista: fotoDelProyector,
     recibirVideo: (d, trozo) => video.recibir(d, trozo),
-    guardarImagen: async (datos) => {
+    guardarImagen: async (datos, esFondo) => {
       const img = nativeImage.createFromBuffer(datos)
       if (img.isEmpty()) return null
       const chica = img.getSize().width > ANCHO_MAX ? img.resize({ width: ANCHO_MAX, quality: 'good' }) : img
-      const nombre = `anuncio_${Date.now()}_0.jpg`
+      const nombre = `${esFondo ? 'general' : 'anuncio'}_${Date.now()}_0.jpg`
       await fs.promises.mkdir(DIR_FONDOS, { recursive: true })
       await fs.promises.writeFile(path.join(DIR_FONDOS, nombre), chica.toJPEG(86))
+      if (esFondo) avisar('fondo:cambio')
       return nombre
     }
   })
@@ -602,7 +604,7 @@ if (!app.requestSingleInstanceLock()) {
     video.iniciar()
     iniciarControl()
     limpiarAnuncios()
-    actualizar.iniciar(avisar)
+    actualizar.iniciar(avisar, compartir)
     listo = true
     protocol.handle('media', servirArchivo)
     crearVentana()

@@ -186,7 +186,8 @@ kbd {
 .pista input::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -5px; border-radius: 50%; background: var(--texto); }
 .pista i { position: absolute; top: 6px; width: 2px; height: 12px; background: var(--fondo); pointer-events: none; }
 .volumen { display: flex; align-items: center; gap: 8px; color: var(--suave); }
-.volumen input { width: 90px; }
+.volumen input { width: 110px; }
+.formulario .volumen input { flex: 1; }
 .sin-audio { color: var(--suave); }
 
 /* Videos */
@@ -346,6 +347,7 @@ kbd {
   .panel { width: 230px; }
   .visor { width: 250px; }
   .biblia header .btn:not(.icono, [aria-pressed='true']) { font-size: 0; gap: 0; width: 36px; padding: 0; justify-content: center; }
-  .modos small, .volumen { display: none; }
+  .modos small { display: none; }
+  .volumen input { width: 64px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

@@ -6,8 +6,11 @@ export const itemTexto = (texto = '') => ({ tipo: 'texto', titulo: texto, texto:
 export const itemImagen = (imagen, n) => ({ tipo: 'imagen', titulo: `Imagen ${n}`, imagen })
 export const itemCuenta = () => ({
   tipo: 'cuenta', titulo: 'Comenzamos en', por: 'minutos', minutos: 5, hora: '09:00',
-  musica: true, volumen: 0.4, fondo: 'color:azul', oscuro: 50
+  musica: true, nivel: 0.64, fondo: 'color:azul', oscuro: 50
 })
+
+// Las cuentas guardadas antes de la 1.7.0 tienen `volumen`, sin la curva
+export const nivelDe = (d) => d.nivel ?? Math.sqrt(d.volumen ?? 0.4)
 
 export function finDe({ por, minutos, hora }) {
   if (por === 'minutos') return Date.now() + minutos * 60000

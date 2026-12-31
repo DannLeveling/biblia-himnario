@@ -2,49 +2,39 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import Icono from './Iconos.jsx'
 import Cartel from './Cartel.jsx'
 import Fondos from './Fondos.jsx'
-import { escenaAnuncio, finDe } from './anuncios.js'
-import { abrirItem, cambiarItem, siguienteItem, tomarOrden } from './culto.js'
-import { useOrden } from './ordenes.js'
-import { abrirProyector, mostrar, usePantalla } from './pantalla.js'
-import { ponerMusica, quitarMusica } from './sonido.js'
+import Volumen from './Volumen.jsx'
+import { cambiarAnuncio, proyectarAnuncio } from './anuncioVivo.js'
+import { escenaAnuncio, nivelDe } from './anuncios.js'
+import { abrirItem, listaActual, siguienteItem, tomarOrden } from './culto.js'
+import { usePantalla } from './pantalla.js'
 import { urlFondo } from './util.js'
 
 const NOMBRES = { texto: 'Anuncio', imagen: 'Imagen', cuenta: 'Cuenta regresiva' }
 
 // Editor de lo que no es himno ni pasaje: textos, imágenes y cuenta regresiva
-export default function Anuncio({ orden, manejadorRef }) {
-  const [d, setD] = useState(orden.item)
+export default function Anuncio({ orden, enCulto, manejadorRef, editorRef }) {
+  // En la lista está lo último que se escribió; la orden guarda cómo era al abrirlo
+  const [d, setD] = useState(() => listaActual()?.items.find(i => i.clave === orden.item.clave) ?? orden.item)
   const pantalla = usePantalla()
   const vivo = pantalla.escena?.clave === d.clave
   const fin = vivo ? pantalla.escena.fin : null // cuándo termina la cuenta que se empezó
   const escena = { ...escenaAnuncio(d, fin), clave: d.clave }
 
-  // Se guarda en la lista y, si está en pantalla, se ve al momento
-  const cambiar = (parte) => {
-    const nuevo = { ...d, ...parte }
-    setD(nuevo)
-    cambiarItem(d.clave, parte)
-    if (!vivo) return
-    let f = fin
-    if (d.tipo === 'cuenta' && ('por' in parte || 'minutos' in parte || 'hora' in parte)) f = finDe(nuevo)
-    mostrar({ ...escenaAnuncio(nuevo, f), clave: d.clave })
-    if (d.tipo === 'cuenta') nuevo.musica && f > Date.now() ? ponerMusica(nuevo.volumen, f) : quitarMusica()
-  }
-
-  const proyectar = () => {
-    const f = d.tipo === 'cuenta' ? finDe(d) : null
-    mostrar({ ...escenaAnuncio(d, f), clave: d.clave })
-    if (f && d.musica && f > Date.now()) ponerMusica(d.volumen, f)
-    if (!pantalla.abierto) abrirProyector()
-  }
+  const cambiar = (parte) => setD(cambiarAnuncio(d, parte))
+  const proyectar = () => proyectarAnuncio(d)
 
   const cumplir = useEffectEvent(() => { if (tomarOrden(orden)) proyectar() })
   useEffect(() => { cumplir() }, [orden.n])
 
-  useOrden('editar-anuncio', ({ clave, parte }) => (clave === d.clave ? cambiar(parte) : cambiarItem(clave, parte)))
+  // Lo que se cambia desde el celular también se ve aquí
+  useEffect(() => {
+    editorRef.current = { d, cambiar }
+    return () => { editorRef.current = null }
+  })
 
   const alTecla = useEffectEvent((tecla) => {
     if (tecla === 'Enter') { proyectar(); return true }
+    if (!enCulto) return false
     if (tecla !== 'ArrowRight' && tecla !== 'PageDown') return false
     const item = siguienteItem()
     if (item) abrirItem(item, true)
@@ -111,10 +101,7 @@ export default function Anuncio({ orden, manejadorRef }) {
               <span>Música suave<small>Himnos instrumentales. Se apaga poco a poco al terminar.</small></span>
             </label>
             {d.musica && (
-              <label className="oscuridad">
-                <Icono n="volumen" />
-                <input type="range" min="0.05" max="1" step="0.05" aria-label="Volumen de la música" value={d.volumen} onChange={e => cambiar({ volumen: Number(e.target.value) })} onPointerUp={e => e.target.blur()} />
-              </label>
+              <Volumen nivel={nivelDe(d)} cambiar={nivel => cambiar({ nivel })} nombre="Volumen de la música" />
             )}
           </>
         )}

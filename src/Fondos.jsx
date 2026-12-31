@@ -5,18 +5,19 @@ import { COLORES, cssFondo } from './aspecto.js'
 // Galería de fondos: imágenes propias y colores
 export default function Fondos({ fondo, oscuro, usar, oscurecer }) {
   const [imagenes, setImagenes] = useState([])
-  useEffect(() => { window.fondo.listar().then(setImagenes) }, [])
+  useEffect(() => {
+    const leer = () => window.fondo.listar().then(setImagenes)
+    leer()
+    return window.fondo.alCambiar(leer)
+  }, [])
 
   const agregar = async () => {
     const nuevas = await window.fondo.agregar()
     if (!nuevas.length) return
-    setImagenes(await window.fondo.listar())
     usar(nuevas.at(-1))
   }
   const quitar = async (archivo) => {
-    if (!await window.fondo.quitar(archivo)) return
-    setImagenes(imagenes.filter(i => i !== archivo))
-    if (fondo === archivo) usar(COLORES[0][0])
+    if (await window.fondo.quitar(archivo) && fondo === archivo) usar(COLORES[0][0])
   }
 
   const muestra = (id, nombre) => (

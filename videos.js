@@ -328,7 +328,7 @@ function crear({ dir, leer, guardar, avisar }) {
 
   // Un video que manda el celular, por partes: si una no llega, se repite solo esa
   const terminadas = new Map()
-  async function recibir({ id, desde, total, nombre, caduca }, trozo) {
+  async function recibir({ id, desde, total, nombre, caduca, serie }, trozo) {
     if (!/^[a-z0-9]{6,24}$/.test(id) || !(desde >= 0) || !(total > 0)) return { error: 'No se pudo recibir ese video.' }
     if (terminadas.has(id)) return { listo: terminadas.get(id) }
     const ext = path.extname(nombre).toLowerCase()
@@ -349,7 +349,7 @@ function crear({ dir, leer, guardar, avisar }) {
     if (desde + trozo.length < total) return { recibido: desde + trozo.length }
     const archivo = `archivo_${Date.now()}${ext}`
     await fs.promises.rename(parte, path.join(dir, archivo))
-    const nuevo = { archivo, titulo: path.basename(nombre, path.extname(nombre)).slice(0, 120) || 'Video del celular', fecha: caduca ? sabadoDesde(new Date()) : null, serie: null }
+    const nuevo = { archivo, titulo: path.basename(nombre, path.extname(nombre)).slice(0, 120) || 'Video del celular', fecha: caduca || serie ? sabadoDesde(new Date()) : null, serie: serie === 'infantil' ? serie : null }
     terminadas.set(id, nuevo)
     datos.archivos.push(nuevo)
     anotar()

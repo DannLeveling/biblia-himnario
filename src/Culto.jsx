@@ -1,14 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Icono from './Iconos.jsx'
-import { itemCuenta, itemImagen, itemTexto } from './anuncios.js'
-import { leerCita, prepararLibros } from './citas.js'
+import AgregarAnuncio from './AgregarAnuncio.jsx'
+import { prepararLibros } from './citas.js'
 import {
-  abrirItem, agregar, elegirLista, eliminarLista, itemHimno, itemPasaje, listaActual, mover, nuevaLista, quitar,
-  nombreDe, renombrar, siguienteItem, useCulto
+  abrirItem, agregar, elegirLista, eliminarLista, listaActual, mover, nuevaLista, quitar, renombrar, siguienteItem, useCulto
 } from './culto.js'
+import { iconoDe, nombreDe, opcionesDe, pasajeDe } from './items.js'
 import { normalizar } from './util.js'
-
-const MAX_HIMNOS = 8
 
 export default function Culto() {
   const culto = useCulto()
@@ -28,36 +26,13 @@ export default function Culto() {
     window.biblia.libros().then(ls => setLibros(prepararLibros(ls)))
   }, [])
 
-  // Una cita solo se ofrece si existe
   useEffect(() => {
-    const c = leerCita(libros, texto)
-    if (!c) return
     let vigente = true
-    const revisar = async () => {
-      let { capitulo, desde, hasta } = c
-      const caps = await window.biblia.capitulos(c.libro.id)
-      if (caps.length === 1 && !desde && capitulo > 1) { desde = hasta = capitulo; capitulo = 1 }
-      const cap = caps.find(x => x.numero === capitulo)
-      const total = cap ? (await window.biblia.versiculos(cap.id)).length : 0
-      const existe = cap && (!desde || desde <= total)
-      if (vigente) setCita({ texto, item: existe ? itemPasaje(c.libro, capitulo, desde, desde && Math.min(Math.max(desde, hasta), total)) : null })
-    }
-    revisar()
+    pasajeDe(libros, texto, window.biblia).then(item => { if (vigente) setCita({ texto, item }) })
     return () => { vigente = false }
   }, [texto, libros])
 
-  const opciones = useMemo(() => {
-    const q = normalizar(texto)
-    if (!q) return []
-    const num = /^(?:himno )?(\d+)$/.exec(q)?.[1]
-    const hs = himnos.filter(h => (num ? String(h.numero).startsWith(String(Number(num))) : h.norm.includes(q)))
-    return [
-      ...(cita.texto === texto && cita.item ? [cita.item] : []),
-      ...hs.slice(0, MAX_HIMNOS).map(h => itemHimno(h)),
-      itemTexto(texto.trim()),
-      { tipo: 'nota', titulo: texto.trim() }
-    ]
-  }, [texto, himnos, cita])
+  const opciones = useMemo(() => opcionesDe(texto, himnos, cita.texto === texto ? cita.item : null), [texto, himnos, cita])
 
   const elegir = (item) => {
     agregar(item)
@@ -69,15 +44,6 @@ export default function Culto() {
     if (arrastre?.sobre != null) mover(arrastre.clave, arrastre.sobre)
     setArrastre(null)
   }
-
-  const agregarImagenes = async () => {
-    const nuevas = await window.fondo.agregar(true)
-    const ya = lista?.items.filter(i => i.tipo === 'imagen').length ?? 0
-    if (nuevas.length) agregar(...nuevas.map((n, i) => itemImagen(n, ya + i + 1)))
-  }
-
-  const ICONOS = { pasaje: 'biblia', texto: 'letra', imagen: 'imagen', cuenta: 'reloj', video: 'video', nota: 'nota' }
-  const icono = (i) => ICONOS[i.tipo] ?? i.modo ?? 'himno'
 
   return (
     <aside className="panel culto">
@@ -126,11 +92,7 @@ export default function Culto() {
             }}
           />
         </label>
-        <div className="agregar-anuncio">
-          <button className="btn" onClick={() => agregar(itemTexto())} title="Texto para proyectar: bienvenida, avisos, tema del sermón"><Icono n="letra" t={15} />Texto</button>
-          <button className="btn" onClick={agregarImagenes} title="Imágenes para proyectar"><Icono n="imagen" t={15} />Imagen</button>
-          <button className="btn" onClick={() => agregar(itemCuenta())} title="Cuenta regresiva antes de empezar"><Icono n="reloj" t={15} />Cuenta</button>
-        </div>
+        <AgregarAnuncio />
       </div>
 
       {texto.trim()
@@ -138,7 +100,7 @@ export default function Culto() {
           <div className="lista">
             {opciones.map((o, i) => (
               <button key={i} className="fila" onClick={() => elegir(o)}>
-                <Icono n={icono(o)} t={16} />
+                <Icono n={iconoDe(o)} t={16} />
                 <span className="crece">{o.tipo === 'nota' ? <>Nota: «{o.titulo}»<small>Solo la ves tú</small></> : o.tipo === 'texto' ? <>Anuncio: «{o.titulo}»<small>Para proyectar</small></> : nombreDe(o)}</span>
               </button>
             ))}
@@ -156,7 +118,7 @@ export default function Culto() {
                 onDragEnd={() => setArrastre(null)}
               >
                 <button className="abrir" disabled={item.tipo === 'nota'} onClick={() => abrirItem(item)} title={item.tipo === 'nota' ? undefined : 'Abrir sin proyectar'}>
-                  <Icono n={icono(item)} t={16} /><span className="crece">{nombreDe(item)}</span>
+                  <Icono n={iconoDe(item)} t={16} /><span className="crece">{nombreDe(item)}</span>
                 </button>
                 <span className="acciones">
                   <button disabled={i === 0} onClick={() => mover(item.clave, i - 1)} title="Subir" aria-label="Subir"><Icono n="subir" t={15} /></button>

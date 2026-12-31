@@ -1,6 +1,8 @@
 import { useDeferredValue, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import Icono from './Iconos.jsx'
 import Presentacion from './Presentacion.jsx'
+import OpcionesCategoria from './OpcionesCategoria.jsx'
+import { agrupar, esDe } from './categorias.js'
 import { cambiarItem, tomarOrden } from './culto.js'
 import { usePantalla } from './pantalla.js'
 import { haceCuanto, normalizar } from './util.js'
@@ -12,23 +14,6 @@ function filtrar(himnos, consulta) {
     return himnos.filter(h => String(h.numero).startsWith(String(Number(consulta))))
   }
   return himnos.filter(h => h.norm.includes(consulta))
-}
-
-// Las categorías se llaman "Grupo: Subcategoría"; algunas son solo "Grupo"
-const esDe = (h, categoria) =>
-  !categoria || h.categoria === categoria || Boolean(h.categoria?.startsWith(`${categoria}: `))
-
-function agrupar(himnos) {
-  const grupos = new Map()
-  const ordenados = himnos.filter(h => h.categoria).sort((a, b) => a.categoriaId - b.categoriaId)
-  for (const { categoria } of ordenados) {
-    const [nombre, sub] = categoria.split(': ')
-    if (!grupos.has(nombre)) grupos.set(nombre, { nombre, total: 0, subs: new Map() })
-    const g = grupos.get(nombre)
-    g.total++
-    if (sub) g.subs.set(sub, (g.subs.get(sub) ?? 0) + 1)
-  }
-  return [...grupos.values()]
 }
 
 export default function Himnario({ activa, enCulto, orden, manejadorRef }) {
@@ -134,18 +119,7 @@ export default function Himnario({ activa, enCulto, orden, manejadorRef }) {
               aria-label="Filtrar por categoría" value={categoria}
               onChange={e => { setCategoria(e.target.value); e.target.blur() }}
             >
-              <option value="">Todas las categorías ({himnos.length})</option>
-              {grupos.map(g => (g.subs.size
-                ? (
-                  <optgroup key={g.nombre} label={g.nombre}>
-                    <option value={g.nombre}>{g.nombre}: todo ({g.total})</option>
-                    {[...g.subs].map(([sub, n]) => (
-                      <option key={sub} value={`${g.nombre}: ${sub}`}>{sub} ({n})</option>
-                    ))}
-                  </optgroup>
-                  )
-                : <option key={g.nombre} value={g.nombre}>{g.nombre} ({g.total})</option>
-              ))}
+              <OpcionesCategoria grupos={grupos} total={himnos.length} />
             </select>
             {categoria && (
               <button className="btn icono" title="Quitar el filtro" aria-label="Quitar el filtro" onClick={() => setCategoria('')}>

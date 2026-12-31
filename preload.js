@@ -33,7 +33,8 @@ contextBridge.exposeInMainWorld('fondo', {
   listar: llamar('fondo:listar'),
   usar: llamar('fondo:usar'),
   agregar: llamar('fondo:agregar'),
-  quitar: llamar('fondo:quitar')
+  quitar: llamar('fondo:quitar'),
+  alCambiar: escuchar('fondo:cambio')
 })
 
 contextBridge.exposeInMainWorld('culto', {

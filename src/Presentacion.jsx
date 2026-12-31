@@ -4,7 +4,7 @@ import BotonCulto from './BotonCulto.jsx'
 import AjusteTiempos from './AjusteTiempos.jsx'
 import Transporte from './Transporte.jsx'
 import { MODOS, crearLaminas, escenaDe, urlLamina } from './laminas.js'
-import { itemHimno } from './culto.js'
+import { itemHimno } from './items.js'
 import { publicar, useOrden } from './ordenes.js'
 import { abrirProyector, mostrar, usePantalla } from './pantalla.js'
 import { cancelarDesvanecer, desvanecer } from './sonido.js'
@@ -62,7 +62,7 @@ export default function Presentacion({ himno, activa, manejadorRef, alGuardar, p
     const a = audio.current
     publicar('himno', {
       id: himno.id, numero: himno.numero, titulo: himno.titulo, activa, modo, idx, sonando,
-      total: laminas.length, conAudio: Boolean(pista), desfase, pos: a.currentTime, dur: a.duration || 0
+      total: laminas.length, sincronizar, conAudio: Boolean(pista), desfase, pos: a.currentTime, dur: a.duration || 0
     })
   })
   const alCargar = useEffectEvent(() => {
@@ -147,7 +147,8 @@ export default function Presentacion({ himno, activa, manejadorRef, alGuardar, p
   useEffect(() => { if (presentarYa) alPresentar(presentarYa) }, [presentarYa])
 
   // Lo que ve y pide el celular
-  useEffect(() => { contar() }, [activa, modo, idx, sonando])
+  useEffect(() => { contar() }, [activa, modo, idx, sonando, sincronizar])
+  useOrden('sincronizar', ({ si }) => setSincronizar(Boolean(si)))
   useOrden('lamina', ({ i }) => irA(i))
   useOrden('modo', (o) => { if (o.modo === 'letra' || pistas.has(o.modo)) cambiarModo(o.modo) })
   useOrden('musica', ({ hacer, t }) => {

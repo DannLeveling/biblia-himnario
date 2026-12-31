@@ -5,7 +5,8 @@ import EnVivo from './EnVivo.jsx'
 import { cambiarItem, tomarOrden } from './culto.js'
 import { useOrden } from './ordenes.js'
 import { usePantalla } from './pantalla.js'
-import { formatoTiempo } from './util.js'
+import Volumen from './Volumen.jsx'
+import { crearRampa, formatoTiempo } from './util.js'
 import {
   alternarVideo, fuenteDe, irVideo, itemVideo, miniatura, mismoVideo, proyectarVideo, repetirVideo, saltarVideo, terminarVideo,
   useVideo, volumenVideo
@@ -45,14 +46,13 @@ function Controles({ vivo, volumen }) {
           />
         </div>
         <span className="tiempo">{formatoTiempo(dur)}</span>
-        <label className="volumen" title="Volumen">
-          <Icono n="volumen" />
-          <input type="range" min="0" max="1" step="0.05" value={volumen} aria-label="Volumen" onChange={e => volumenVideo(Number(e.target.value))} onPointerUp={e => e.target.blur()} />
-        </label>
+        <Volumen nivel={volumen} cambiar={volumenVideo} />
       </div>
     </footer>
   )
 }
+
+const rampa = crearRampa(volumenVideo)
 
 export default function Videos({ activa, enCulto, orden, manejadorRef }) {
   const { vivo, lista, volumen } = useVideo()
@@ -126,7 +126,7 @@ export default function Videos({ activa, enCulto, orden, manejadorRef }) {
 
   useOrden('video-mando', ({ hacer, valor }) => ({
     alternar: alternarVideo, terminar: terminarVideo, saltar: () => saltarVideo(Number(valor) || 0), ir: () => irVideo(Number(valor) || 0),
-    volumen: () => volumenVideo(Math.min(1, Math.max(0, Number(valor) || 0))), repetir: () => repetirVideo(Boolean(valor))
+    volumen: () => rampa(volumen, Math.min(1, Math.max(0, Number(valor) || 0))), repetir: () => repetirVideo(Boolean(valor))
   })[hacer]?.())
 
   const alTecla = useEffectEvent((tecla) => {

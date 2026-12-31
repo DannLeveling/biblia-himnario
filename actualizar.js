@@ -1,18 +1,18 @@
 // Actualizaciones desde GitHub: se descargan solas y se instalan al cerrar la app, nunca en pleno culto
-const { app, ipcMain } = require('electron')
+const { app } = require('electron')
 
 // fase: null | buscando | bajando | lista | aldia | error | desarrollo (abierta con npm start)
 let estado = { fase: null, version: null, porciento: 0 }
 
-function iniciar(avisar) {
+function iniciar(avisar, compartir) {
   const poner = (parte) => {
     estado = { ...estado, ...parte }
     avisar('app:actualizacion', estado)
   }
-  ipcMain.handle('app:version', () => ({ actual: app.getVersion(), ...estado }))
+  compartir('app:version', () => ({ actual: app.getVersion(), ...estado }))
   if (!app.isPackaged) {
     estado.fase = 'desarrollo'
-    ipcMain.handle('app:buscar', () => {})
+    compartir('app:buscar', () => {})
     return
   }
   const { autoUpdater } = require('electron-updater')
@@ -32,8 +32,8 @@ function iniciar(avisar) {
     poner({ fase: 'buscando' })
     autoUpdater.checkForUpdates().catch(() => {}) // el aviso lo da el evento "error"
   }
-  ipcMain.handle('app:buscar', buscar)
-  ipcMain.handle('app:actualizar', () => { if (estado.fase === 'lista') autoUpdater.quitAndInstall(true, true) })
+  compartir('app:buscar', buscar)
+  compartir('app:actualizar', () => { if (estado.fase === 'lista') autoUpdater.quitAndInstall(true, true) })
   setTimeout(buscar, 8000)
   setInterval(buscar, 6 * 60 * 60 * 1000)
 }

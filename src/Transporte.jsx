@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import Icono from './Iconos.jsx'
 import { publicar, useOrden } from './ordenes.js'
-import { formatoTiempo } from './util.js'
+import Volumen from './Volumen.jsx'
+import { crearRampa, curva, formatoTiempo } from './util.js'
 
 export default function Transporte({
   audioRef, pista, desfase, laminas, idx, sonando, alternar, buscar, irA, bloqueado, alDesvanecer, sincronizar, setSincronizar
@@ -9,17 +10,18 @@ export default function Transporte({
   const barra = useRef(null)
   const texto = useRef(null)
   const [duracion, setDuracion] = useState(0)
-  const [volumen, setVolumen] = useState(() => Number(localStorage.getItem('volumen') ?? 1))
+  const [nivel, setNivel] = useState(() => Number(localStorage.getItem('nivel') ?? Math.sqrt(localStorage.getItem('volumen') ?? 1)))
 
   useEffect(() => {
-    audioRef.current.volume = volumen
-    publicar('volumen', volumen)
-  }, [audioRef, volumen])
-  const cambiarVolumen = (v) => {
-    setVolumen(v)
-    localStorage.setItem('volumen', v)
+    audioRef.current.volume = curva(nivel)
+    publicar('volumen', nivel)
+  }, [audioRef, nivel])
+  const cambiarNivel = (v) => {
+    setNivel(v)
+    localStorage.setItem('nivel', v)
   }
-  useOrden('volumen', ({ nivel }) => cambiarVolumen(Math.min(1, Math.max(0, Number(nivel) || 0))))
+  const [rampa] = useState(() => crearRampa(cambiarNivel))
+  useOrden('volumen', (o) => rampa(nivel, Math.min(1, Math.max(0, Number(o.nivel) || 0))))
 
   // El avance se escribe directo en el DOM: no hay que redibujar la vista varias veces por segundo
   useEffect(() => {
@@ -73,13 +75,7 @@ export default function Transporte({
         >
           <Icono n="enlace" />
         </button>
-        <label className="volumen" title="Volumen">
-          <Icono n="volumen" />
-          <input
-            type="range" min="0" max="1" step="0.05" value={volumen} aria-label="Volumen" onPointerUp={e => e.target.blur()}
-            onChange={e => cambiarVolumen(Number(e.target.value))}
-          />
-        </label>
+        <Volumen nivel={nivel} cambiar={cambiarNivel} />
       </div>
       {!pista && <p className="sin-audio">Solo letra: avanza con las flechas del teclado o pulsando una diapositiva.</p>}
     </footer>
