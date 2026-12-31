@@ -214,3 +214,5 @@ textarea { padding: 10px 12px; resize: none; }
 .musica-lista { max-height: none; }
 .musica-usar { min-height: 50px; }
 .musica-quitar { min-width: 46px; height: 46px; }
+.control-cuenta { padding: 8px 10px; gap: 10px; }
+.cuenta-pasos button { height: 42px; padding: 0; }

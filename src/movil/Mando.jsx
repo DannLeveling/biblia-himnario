@@ -38,7 +38,9 @@ export default function Mando({ pc, alTocar }) {
       <p className="recorte ahora">{escena?.resumen ?? 'Nada proyectado todavía'}</p>
       <div className="mando-fila">
         <button aria-pressed={Boolean(negro)} disabled={!abierto} onClick={() => pedir('negro')}><Icono n="negro" t={20} />{negro ? 'Mostrar' : 'Negro'}</button>
-        <button disabled={!conMusica && !video} onClick={() => pedir(video ? 'video-mando' : 'musica', { hacer: 'alternar' })}><Icono n={suena ? 'pausa' : 'reproducir'} t={20} />{suena ? 'Pausar' : video ? 'Seguir' : 'Música'}</button>
+        {escena?.fin
+          ? <button onClick={() => pedir('cuenta', { pausar: escena.queda == null })}><Icono n={escena.queda == null ? 'pausa' : 'reproducir'} t={20} />{escena.queda == null ? 'Pausar' : 'Seguir'}</button>
+          : <button disabled={!conMusica && !video} onClick={() => pedir(video ? 'video-mando' : 'musica', { hacer: 'alternar' })}><Icono n={suena ? 'pausa' : 'reproducir'} t={20} />{suena ? 'Pausar' : video ? 'Seguir' : 'Música'}</button>}
       </div>
       {pc.culto.sigue && (pc.culto.actual || !escena) && (
         <button className="lo-que-sigue" data-destacar={alFinal || undefined} onClick={() => pedir('culto-abrir', { clave: pc.culto.sigue.clave })}>

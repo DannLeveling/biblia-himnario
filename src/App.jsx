@@ -7,7 +7,7 @@ import Culto from './Culto.jsx'
 import Himnario from './Himnario.jsx'
 import Videos from './Videos.jsx'
 import Opciones from './Opciones.jsx'
-import { cambiarAnuncio } from './anuncioVivo.js'
+import { cambiarAnuncio, pausarCuenta, sumarTiempo } from './anuncioVivo.js'
 import { esAnuncio, itemImagen } from './anuncios.js'
 import {
   abrirItem, elegirLista, eliminarLista, guardarItems, listaActual, mover, nuevaLista, quitar, renombrar, siguienteItem, useCulto
@@ -142,6 +142,7 @@ export default function App() {
     const item = listaActual(culto)?.items.find(i => i.clave === clave)
     if (item) cambiarAnuncio(item, parte)
   })
+  useOrden('cuenta', ({ pausar, sumar }) => (sumar ? sumarTiempo(Number(sumar)) : pausarCuenta(Boolean(pausar))))
   useOrden('culto-quitar', ({ clave }) => quitar(clave))
   useOrden('culto-mover', ({ clave, destino }) => mover(clave, destino))
   useOrden('culto-lista', ({ id }) => elegirLista(id))
@@ -162,7 +163,7 @@ export default function App() {
 
         <div className="al-aire" data-activo={pantalla.abierto && !pantalla.negro && Boolean(pantalla.escena)}>
           <span className="luz" />
-          <span className="recorte">{pantalla.abierto ? `${descripcion(pantalla)}${vivo?.fase === 'pausa' && !pantalla.negro ? ' (en pausa)' : ''}` : 'Proyector cerrado'}</span>
+          <span className="recorte">{pantalla.abierto ? `${descripcion(pantalla)}${(vivo?.fase === 'pausa' || pantalla.escena?.queda != null) && !pantalla.negro ? ' (en pausa)' : ''}` : 'Proyector cerrado'}</span>
         </div>
 
         <div className="grupo">

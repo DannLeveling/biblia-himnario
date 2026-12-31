@@ -86,7 +86,7 @@ function deYoutube(yt, alFallar) {
       window.addEventListener('message', oir)
       marco.src = paginaDe(yt, nivel)
       document.body.append(marco)
-      limite = setTimeout(fallar, 20000)
+      limite = setTimeout(fallar, 12000)
     }
   }
 }
@@ -106,7 +106,7 @@ export function ponerMusica(nivel, fin, pista = null) {
   volumen = nivel
   if (musica && pedida !== clave) quitarMusica(800)
   clearTimeout(corte)
-  corte = setTimeout(() => quitarMusica(5000), Math.max(0, fin - Date.now() - 5000))
+  if (fin) corte = setTimeout(() => quitarMusica(5000), Math.max(0, fin - Date.now() - 5000)) // en pausa no hay final
   if (musica) {
     cancelarDesvanecer(musica)
     rampa(musica.volume, volumen)

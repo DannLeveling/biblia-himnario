@@ -1,12 +1,13 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import Icono from './Iconos.jsx'
 import Cartel from './Cartel.jsx'
+import ControlCuenta from './ControlCuenta.jsx'
 import ElegirMusica from './ElegirMusica.jsx'
 import Encuadre from './Encuadre.jsx'
 import Fondos from './Fondos.jsx'
 import LugarCuenta from './LugarCuenta.jsx'
 import Volumen from './Volumen.jsx'
-import { cambiarAnuncio, proyectarAnuncio } from './anuncioVivo.js'
+import { cambiarAnuncio, pausarCuenta, proyectarAnuncio, sumarTiempo } from './anuncioVivo.js'
 import { TAMANOS_CUENTA, conCuenta, escenaAnuncio, nivelDe, ponerCuenta } from './anuncios.js'
 import { useArrastre } from './arrastre.js'
 import { abrirItem, listaActual, siguienteItem, tomarOrden } from './culto.js'
@@ -25,7 +26,8 @@ export default function Anuncio({ orden, enCulto, manejadorRef, editorRef }) {
   const { lista } = useVideo()
   const vivo = pantalla.escena?.clave === d.clave
   const fin = vivo ? pantalla.escena.fin : null // cuándo termina la cuenta que se empezó
-  const escena = { ...escenaAnuncio(d, fin), clave: d.clave }
+  const queda = vivo ? pantalla.escena.queda : undefined // si está en pausa
+  const escena = { ...escenaAnuncio(d, fin), queda, clave: d.clave }
 
   const cambiar = (parte) => setD(cambiarAnuncio(d, parte))
   const proyectar = () => proyectarAnuncio(d)
@@ -44,6 +46,7 @@ export default function Anuncio({ orden, enCulto, manejadorRef, editorRef }) {
 
   const alTecla = useEffectEvent((tecla) => {
     if (tecla === 'Enter') { proyectar(); return true }
+    if (tecla === ' ' && fin) { pausarCuenta(queda == null); return true }
     if (!enCulto) return false
     if (tecla !== 'ArrowRight' && tecla !== 'PageDown') return false
     const item = siguienteItem()
@@ -73,6 +76,7 @@ export default function Anuncio({ orden, enCulto, manejadorRef, editorRef }) {
             ? <Encuadre imagen={urlFondo(d.imagen)} vista={vista ?? d.vista} cambiar={moverVista} />
             : <Cartel e={escena} muestra={d.por === 'minutos' ? d.minutos * 60000 : 0} />}
         </div>
+        {cuenta && fin && <ControlCuenta fin={fin} queda={queda} pausar={pausarCuenta} sumar={sumarTiempo} />}
       </main>
 
       <aside className="visor formulario" aria-label="Contenido">

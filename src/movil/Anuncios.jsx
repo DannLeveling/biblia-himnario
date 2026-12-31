@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import ControlCuenta from '../ControlCuenta.jsx'
 import ElegirMusica from '../ElegirMusica.jsx'
 import Encuadre from '../Encuadre.jsx'
 import Icono from '../Iconos.jsx'
@@ -20,7 +21,7 @@ const MINUTOS = [1, 3, 5, 10, 15, 20, 30]
 const TITULOS = { texto: 'Texto', cuenta: 'Cuenta regresiva', imagen: 'Imagen' }
 
 // Los que ya están en la lista se cambian al momento, también en el proyector. Los nuevos se guardan al final
-function Editor({ inicial, guardados, cerrar, avisar }) {
+function Editor({ inicial, guardados, control, cerrar, avisar }) {
   const [d, setD] = useState(inicial)
   const { clave } = inicial
   const [, mandar] = useArrastre(parte => pedir('anuncio-editar', { clave, parte }, false))
@@ -48,6 +49,7 @@ function Editor({ inicial, guardados, cerrar, avisar }) {
           : <button className="btn" disabled={!lleno} onClick={() => guardar(false)}><Icono n="mas" />Guardar</button>}
         <button className="btn principal" disabled={!lleno} onClick={() => guardar(true)}><Icono n="pantalla" />{d.tipo === 'cuenta' ? 'Empezar' : 'Proyectar'}</button>
       </header>
+      {cuenta && control}
       <div className={d.tipo === 'imagen' ? 'editor-foto' : 'lista ajustes'}>
         <input type="text" placeholder={d.tipo === 'imagen' ? 'Nombre en la lista' : 'Título, por ejemplo: Bienvenidos'} aria-label="Título" value={d.titulo} onChange={e => cambiar({ titulo: e.target.value })} />
         {d.tipo === 'imagen' && <Encuadre imagen={urlFondo(d.imagen)} vista={d.vista} cambiar={vista => cambiar({ vista })} />}
@@ -85,8 +87,16 @@ export default function Anuncios({ pc, editar, alEditar }) {
   const anuncios = pc.culto.items.filter(i => esAnuncio(i.tipo))
   const abierto = anuncios.find(i => i.clave === editar) ?? nuevo
 
+  const { escena } = pc.pantalla
+  const control = escena?.fin && (
+    <ControlCuenta
+      fin={escena.fin - pc.desfase} queda={escena.queda}
+      pausar={si => pedir('cuenta', { pausar: si })} sumar={seg => pedir('cuenta', { sumar: seg })}
+    />
+  )
+
   if (abierto) {
-    return <Editor key={abierto.clave ?? 'nuevo'} inicial={abierto} guardados={pc.videos.guardados} avisar={setAviso} cerrar={() => { setNuevo(null); alEditar(null) }} />
+    return <Editor key={abierto.clave ?? 'nuevo'} inicial={abierto} guardados={pc.videos.guardados} control={escena?.clave === abierto.clave && control} avisar={setAviso} cerrar={() => { setNuevo(null); alEditar(null) }} />
   }
   const foto = async (e) => {
     const archivo = e.target.files[0]
@@ -109,6 +119,7 @@ export default function Anuncios({ pc, editar, alEditar }) {
         <button className="btn" onClick={() => crear(itemCuenta())}><Icono n="reloj" />Cuenta</button>
       </div>
       {aviso && <p className="aviso-envio" role="status">{aviso}</p>}
+      {control}
       <div className="lista">
         {anuncios.map(i => (
           <div key={i.clave} className="paso" aria-current={pc.culto.actual === i.clave || undefined}>

@@ -26,6 +26,12 @@ export function mostrar(escena) {
   window.proyector.enviar(escena)
 }
 
+// Cambia lo que ya está puesto. Si la pantalla está en negro, sigue en negro
+export function actualizar(escena) {
+  cambiar({ escena })
+  if (!estado.negro) window.proyector.enviar(escena)
+}
+
 export function limpiarPantalla() {
   cambiar({ escena: null, negro: false })
   window.proyector.enviar({ tipo: 'negro' })

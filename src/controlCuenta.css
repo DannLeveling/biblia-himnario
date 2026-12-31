@@ -1,0 +1,19 @@
+/* Pausar la cuenta y darle o quitarle tiempo, en la PC y en el celular */
+.control-cuenta { flex: none; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 12px; background: var(--panel); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; }
+.cuenta-mando { display: grid; gap: 8px; justify-items: center; min-width: 104px; }
+.cuenta-mando .reloj { font-size: 28px; line-height: 1; color: #e6c27a; font-variant-numeric: tabular-nums; }
+.cuenta-mando .reloj[data-pausa] { opacity: .6; }
+.cuenta-mando .btn { width: 100%; justify-content: center; }
+.cuenta-filas { display: grid; gap: 6px; min-width: 0; }
+.cuenta-pasos { display: grid; grid-template-columns: 78px repeat(5, minmax(0, 1fr)); gap: 5px; align-items: center; }
+.cuenta-pasos > span { display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--suave); }
+.cuenta-pasos button { height: 36px; border: 1px solid var(--borde); border-radius: 8px; background: var(--alto); text-align: center; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.cuenta-pasos button:hover { border-color: #687082; }
+.cuenta-pasos button:active { background: var(--oro-fondo); border-color: var(--oro); }
+/* Celular en vertical: el reloj arriba y los botones a todo el ancho */
+@media (max-width: 520px) {
+  .control-cuenta { grid-template-columns: minmax(0, 1fr); }
+  .cuenta-mando { grid-template-columns: 1fr 1fr; align-items: center; }
+  .cuenta-pasos { grid-template-columns: 20px repeat(5, minmax(0, 1fr)); }
+  .cuenta-pasos > span { font-size: 0; gap: 0; }
+}
