@@ -5,7 +5,11 @@ import { abrirProyector, actualizar, leerPantalla, mostrar } from './pantalla.js
 import { ponerMusica, quitarMusica } from './sonido.js'
 import { curva } from './util.js'
 
-// Si la cuenta está en pausa, la música también
+// Si la cuenta está en pausa, la música también. Con el proyector cerrado, los cambios no hacen sonar nada
+function ajustarSonido(d, tiempo) {
+  if (leerPantalla().abierto) ponerSonido(d, tiempo)
+}
+
 function ponerSonido(d, { fin, queda }) {
   if (d.musica && (queda ?? fin - Date.now()) > 0) ponerMusica(curva(nivelDe(d)), queda == null ? fin : null, d.pista)
   else quitarMusica()
@@ -21,7 +25,7 @@ export function cambiarAnuncio(d, parte) {
   const tiempo = !cuenta ? {} : reinicia || !escena.fin ? { fin: finDe(nuevo) } : { fin: escena.fin, queda: escena.queda }
   // La música no cambia lo que se ve
   if (Object.keys(parte).some(k => k !== 'nivel' && k !== 'pista')) actualizar({ ...escenaAnuncio(nuevo), ...tiempo, clave: d.clave })
-  if (cuenta) ponerSonido(nuevo, tiempo)
+  if (cuenta) ajustarSonido(nuevo, tiempo)
   else if (conCuenta(d)) quitarMusica()
   return nuevo
 }
@@ -39,7 +43,7 @@ function ponerTiempo(tiempo) {
   const { queda, ...resto } = escena // eslint-disable-line no-unused-vars
   actualizar({ ...resto, ...tiempo })
   const d = listaActual()?.items.find(i => i.clave === escena.clave)
-  if (d) ponerSonido(d, tiempo)
+  if (d) ajustarSonido(d, tiempo)
 }
 
 export function pausarCuenta(si) {

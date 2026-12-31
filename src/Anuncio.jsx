@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import Icono from './Iconos.jsx'
 import Cartel from './Cartel.jsx'
 import ControlCuenta from './ControlCuenta.jsx'
@@ -29,8 +29,13 @@ export default function Anuncio({ orden, enCulto, manejadorRef, editorRef }) {
   const queda = vivo ? pantalla.escena.queda : undefined // si está en pausa
   const escena = { ...escenaAnuncio(d, fin), queda, clave: d.clave }
 
-  const cambiar = (parte) => setD(cambiarAnuncio(d, parte))
-  const proyectar = () => proyectarAnuncio(d)
+  // Siempre sobre lo último, aunque lleguen dos cambios antes de volver a dibujar
+  const ultimo = useRef(d)
+  const cambiar = (parte) => {
+    ultimo.current = cambiarAnuncio(ultimo.current, parte)
+    setD(ultimo.current)
+  }
+  const proyectar = () => proyectarAnuncio(ultimo.current)
   // Al mover la imagen llegan muchos cambios por segundo: se guardan de a pocos, siempre sobre lo último
   const [vista, moverVista] = useArrastre(async v => editorRef.current?.cambiar({ vista: v }))
   const cuenta = conCuenta(d)
