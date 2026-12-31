@@ -5,7 +5,7 @@ import { abrirProyector, actualizar, leerPantalla, mostrar } from './pantalla.js
 import { ponerMusica, quitarMusica } from './sonido.js'
 import { curva } from './util.js'
 
-// En pausa la música sigue; se apaga cuando la cuenta vuelve a correr y llega al final
+// Si la cuenta está en pausa, la música también
 function ponerSonido(d, { fin, queda }) {
   if (d.musica && (queda ?? fin - Date.now()) > 0) ponerMusica(curva(nivelDe(d)), queda == null ? fin : null, d.pista)
   else quitarMusica()
