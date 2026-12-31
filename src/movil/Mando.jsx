@@ -1,4 +1,5 @@
 import Cartel from '../Cartel.jsx'
+import Foto from '../Foto.jsx'
 import Icono from '../Iconos.jsx'
 import Versiculos from '../Versiculos.jsx'
 import Directo from './Directo.jsx'
@@ -8,6 +9,7 @@ const local = (url) => url.replace('media://', './')
 
 function Vista({ escena, desfase, directo, suena }) {
   if (escena.tipo === 'lamina') return <img src={local(escena.imagen)} alt={escena.texto ?? escena.resumen} />
+  if (escena.tipo === 'foto') return <Foto imagen={local(escena.imagen)} vista={escena.vista} />
   if (directo) return <Directo key={escena.vez} suena={suena} imagen={escena.imagen} />
   if (escena.tipo === 'video') return escena.imagen ? <img src={escena.imagen} alt={escena.titulo} /> : <span>{escena.titulo}</span>
   if (escena.tipo === 'versiculos') return <Versiculos e={escena} />

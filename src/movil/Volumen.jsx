@@ -1,5 +1,5 @@
 import Volumen from '../Volumen.jsx'
-import { useArrastre } from './arrastre.js'
+import { useArrastre } from '../arrastre.js'
 
 // Se oye mientras se arrastra. `mandar`: recibe el nivel y devuelve cuándo llegó
 export default function VolumenMovil({ nivel, mandar, nombre }) {

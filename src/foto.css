@@ -1,0 +1,13 @@
+.foto { position: relative; width: 100%; height: 100%; overflow: hidden; background: #000; container-type: size; }
+.foto-relleno { position: absolute; inset: -6%; width: 112%; height: 112%; max-width: none; object-fit: cover; filter: blur(2.5cqw) brightness(.55); }
+.foto-imagen { position: absolute; left: 50%; top: 50%; max-width: none; }
+/* Entre un movimiento y otro del celular la imagen se desliza, sin saltos */
+.proyector .foto-imagen, .mini-pantalla .foto-imagen { transition: transform .2s linear; }
+
+.encuadre { position: relative; touch-action: none; user-select: none; cursor: zoom-in; overflow: hidden; }
+.encuadre[data-cerca] { cursor: grab; }
+.encuadre[data-cerca]:active { cursor: grabbing; }
+.encuadre-botones { position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 12px; background: rgb(16 18 23 / .82); color: #fff; cursor: default; }
+.encuadre-botones button { display: grid; place-content: center; min-width: 40px; height: 40px; padding: 0 8px; border-radius: 9px; font-size: 14px; font-weight: 600; color: inherit; }
+.encuadre-botones button:hover:not(:disabled) { background: rgb(255 255 255 / .14); }
+.encuadre-botones button:disabled { opacity: .4; }

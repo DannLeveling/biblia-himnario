@@ -117,7 +117,7 @@ export async function subirFoto(archivo, esFondo = false) {
     const img = new Image()
     img.src = url
     await img.decode()
-    const escala = Math.min(1, 1920 / Math.max(img.naturalWidth, img.naturalHeight))
+    const escala = Math.min(1, (esFondo ? 1920 : 2560) / Math.max(img.naturalWidth, img.naturalHeight))
     const lienzo = document.createElement('canvas')
     lienzo.width = Math.round(img.naturalWidth * escala)
     lienzo.height = Math.round(img.naturalHeight * escala)

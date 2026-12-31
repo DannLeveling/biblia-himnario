@@ -10,7 +10,7 @@
 }
 
 .lamina { position: absolute; inset: 0; background: #000; overflow: hidden; }
-.lamina[data-nueva] { animation: entrar .28s ease-out; }
+.lamina[data-nueva], .foto[data-nueva] { animation: entrar .28s ease-out; }
 .lamina img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .lamina .relleno { inset: -6%; width: 112%; height: 112%; object-fit: cover; filter: blur(32px) brightness(.55); }
 
@@ -21,4 +21,4 @@
 .telon[data-tapado] { opacity: 1; transition: none; }
 
 @keyframes entrar { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .lamina[data-nueva] { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .lamina[data-nueva], .foto[data-nueva] { animation: none; } }

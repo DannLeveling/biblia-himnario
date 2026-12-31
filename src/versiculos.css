@@ -45,3 +45,12 @@
 .titular + .cuerpo-anuncio { margin-top: .6em; }
 .cuenta-atras { flex: 1; display: grid; place-content: center; justify-items: center; text-align: center; font-weight: 600; font-size: 9cqh; line-height: 1.2; }
 .reloj { font-size: 34cqh; line-height: 1.1; color: #e6c27a; font-variant-numeric: tabular-nums; }
+
+/* Cuenta regresiva dentro de un texto: en una esquina ocupa su propia franja, así nunca tapa las letras */
+.cuenta-texto { display: block; flex: none; font-weight: 600; --t: 15cqh; }
+.cuenta-texto[data-tamano='chica'] { --t: 9cqh; }
+.cuenta-texto[data-tamano='grande'] { --t: 24cqh; }
+.cuenta-texto .reloj { display: block; font-size: var(--t); line-height: 1.05; }
+.cuenta-texto[data-lugar='arriba'], .cuenta-texto[data-lugar='abajo'] { text-align: center; }
+.cuenta-texto[data-lugar$='derecha'] { text-align: right; }
+.texto .cuenta-texto { margin: .3em 0; }

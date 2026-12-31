@@ -63,6 +63,6 @@ export function quitarMusica(ms = 2000) {
 
 // Termina al proyectar otra cosa o al cerrar el proyector
 alCambiarPantalla(({ abierto, escena }) => {
-  if (escena?.tipo !== 'cuenta' || (estuvoAbierto && !abierto)) quitarMusica()
+  if (!escena?.fin || (estuvoAbierto && !abierto)) quitarMusica()
   estuvoAbierto = abierto
 })

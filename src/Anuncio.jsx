@@ -1,10 +1,13 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import Icono from './Iconos.jsx'
 import Cartel from './Cartel.jsx'
+import Encuadre from './Encuadre.jsx'
 import Fondos from './Fondos.jsx'
+import LugarCuenta from './LugarCuenta.jsx'
 import Volumen from './Volumen.jsx'
 import { cambiarAnuncio, proyectarAnuncio } from './anuncioVivo.js'
-import { escenaAnuncio, nivelDe } from './anuncios.js'
+import { TAMANOS_CUENTA, conCuenta, escenaAnuncio, nivelDe, ponerCuenta } from './anuncios.js'
+import { useArrastre } from './arrastre.js'
 import { abrirItem, listaActual, siguienteItem, tomarOrden } from './culto.js'
 import { usePantalla } from './pantalla.js'
 import { urlFondo } from './util.js'
@@ -22,6 +25,9 @@ export default function Anuncio({ orden, enCulto, manejadorRef, editorRef }) {
 
   const cambiar = (parte) => setD(cambiarAnuncio(d, parte))
   const proyectar = () => proyectarAnuncio(d)
+  // Al mover la imagen llegan muchos cambios por segundo: se guardan de a pocos, siempre sobre lo último
+  const [vista, moverVista] = useArrastre(async v => editorRef.current?.cambiar({ vista: v }))
+  const cuenta = conCuenta(d)
 
   const cumplir = useEffectEvent(() => { if (tomarOrden(orden)) proyectar() })
   useEffect(() => { cumplir() }, [orden.n])
@@ -55,12 +61,12 @@ export default function Anuncio({ orden, enCulto, manejadorRef, editorRef }) {
             <span className="luz" />{vivo && pantalla.abierto ? (pantalla.negro ? 'Pantalla en negro' : 'En pantalla') : 'Sin proyectar'}
           </span>
           <button className="btn principal" onClick={proyectar} title="Proyectar (Enter)">
-            <Icono n="pantalla" />{d.tipo === 'cuenta' ? (vivo ? 'Empezar de nuevo' : 'Empezar') : 'Proyectar'}
+            <Icono n="pantalla" />{cuenta && vivo ? 'Empezar de nuevo' : d.tipo === 'cuenta' ? 'Empezar' : 'Proyectar'}
           </button>
         </header>
         <div className="anuncio-pantalla">
           {d.tipo === 'imagen'
-            ? <img src={urlFondo(d.imagen)} alt={d.titulo} />
+            ? <Encuadre imagen={urlFondo(d.imagen)} vista={vista ?? d.vista} cambiar={moverVista} />
             : <Cartel e={escena} muestra={d.por === 'minutos' ? d.minutos * 60000 : 0} />}
         </div>
       </main>
@@ -76,7 +82,22 @@ export default function Anuncio({ orden, enCulto, manejadorRef, editorRef }) {
             <textarea rows="7" value={d.texto} onChange={e => cambiar({ texto: e.target.value })} />
           </label>
         )}
-        {d.tipo === 'cuenta' && (
+        {d.tipo === 'imagen' && <p className="suave">Acerca con la rueda del mouse o con doble clic, y arrastra para moverla. Si está en pantalla, se mueve también ahí.</p>}
+        {d.tipo === 'texto' && (
+          <label className="visor-opcion">
+            <input type="checkbox" checked={cuenta} onChange={e => { cambiar(ponerCuenta(d, e.target.checked)); e.target.blur() }} />
+            <span>Agregar cuenta regresiva<small>Empieza cuando proyectas el texto.</small></span>
+          </label>
+        )}
+        {cuenta && d.tipo === 'texto' && (
+          <>
+            <LugarCuenta lugar={d.lugar} cambiar={lugar => cambiar({ lugar })} />
+            <div className="segmentos" role="group" aria-label="Tamaño de la cuenta">
+              {TAMANOS_CUENTA.map(([id, nombre]) => <button key={id} aria-pressed={d.tamano === id} onClick={() => cambiar({ tamano: id })}>{nombre}</button>)}
+            </div>
+          </>
+        )}
+        {cuenta && (
           <>
             <div className="segmentos" role="group" aria-label="Cómo termina">
               {[['minutos', 'Por minutos'], ['hora', 'Hasta una hora']].map(([id, nombre]) => (

@@ -1,12 +1,14 @@
 import { useState } from 'react'
+import Encuadre from '../Encuadre.jsx'
 import Icono from '../Iconos.jsx'
-import { esAnuncio, itemCuenta, itemTexto, nivelDe } from '../anuncios.js'
+import LugarCuenta from '../LugarCuenta.jsx'
+import { TAMANOS_CUENTA, conCuenta, esAnuncio, itemCuenta, itemTexto, nivelDe, ponerCuenta } from '../anuncios.js'
 import { iconoDe, nombreDe } from '../items.js'
 import { urlFondo } from '../util.js'
 import BotonSeguro from './BotonSeguro.jsx'
 import Fondos from './Fondos.jsx'
 import VolumenMovil from './Volumen.jsx'
-import { useArrastre } from './arrastre.js'
+import { useArrastre } from '../arrastre.js'
 import { pedir, subirFoto } from './conexion.js'
 
 const MINUTOS = [1, 3, 5, 10, 15, 20, 30]
@@ -28,6 +30,7 @@ function Editor({ inicial, cerrar, avisar }) {
     avisar(proyectar ? 'Ya está en la pantalla y en la lista del culto.' : 'Guardado en la lista del culto.')
     cerrar()
   }
+  const cuenta = conCuenta(d)
   const lleno = d.tipo !== 'texto' || d.titulo.trim() || d.texto.trim()
 
   return (
@@ -40,11 +43,18 @@ function Editor({ inicial, cerrar, avisar }) {
           : <button className="btn" disabled={!lleno} onClick={() => guardar(false)}><Icono n="mas" />Guardar</button>}
         <button className="btn principal" disabled={!lleno} onClick={() => guardar(true)}><Icono n="pantalla" />{d.tipo === 'cuenta' ? 'Empezar' : 'Proyectar'}</button>
       </header>
-      <div className="lista ajustes">
+      <div className={d.tipo === 'imagen' ? 'editor-foto' : 'lista ajustes'}>
         <input type="text" placeholder={d.tipo === 'imagen' ? 'Nombre en la lista' : 'Título, por ejemplo: Bienvenidos'} aria-label="Título" value={d.titulo} onChange={e => cambiar({ titulo: e.target.value })} />
-        {d.tipo === 'imagen' && <img className="foto-anuncio" src={urlFondo(d.imagen)} alt={d.titulo} />}
+        {d.tipo === 'imagen' && <Encuadre imagen={urlFondo(d.imagen)} vista={d.vista} cambiar={vista => cambiar({ vista })} />}
         {d.tipo === 'texto' && <textarea rows="4" placeholder="Texto (opcional)" aria-label="Texto" value={d.texto} onChange={e => cambiar({ texto: e.target.value })} />}
-        {d.tipo === 'cuenta' && (
+        {d.tipo === 'texto' && <label className="opcion"><input type="checkbox" checked={cuenta} onChange={e => cambiar(ponerCuenta(d, e.target.checked))} />Agregar cuenta regresiva</label>}
+        {cuenta && d.tipo === 'texto' && (
+          <>
+            <LugarCuenta lugar={d.lugar} cambiar={lugar => cambiar({ lugar })} />
+            <div className="fichas" role="group" aria-label="Tamaño de la cuenta">{TAMANOS_CUENTA.map(([id, nombre]) => <button key={id} aria-pressed={d.tamano === id} onClick={() => cambiar({ tamano: id })}>{nombre}</button>)}</div>
+          </>
+        )}
+        {cuenta && (
           <>
             <div className="fichas" role="group" aria-label="Cómo termina">
               <button aria-pressed={d.por === 'minutos'} onClick={() => cambiar({ por: 'minutos' })}>Por minutos</button>

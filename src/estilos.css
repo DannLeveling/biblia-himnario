@@ -316,6 +316,14 @@ kbd {
 .formulario [type='text'], .formulario [type='number'], .formulario [type='time'], .formulario textarea, .opciones [type='text'] { width: 100%; padding: 8px 10px; border: 1px solid var(--borde); border-radius: 8px; background: var(--fondo); resize: vertical; user-select: text; }
 .formulario .segmentos button { flex: 1; text-align: center; font-size: 13px; }
 
+/* Cuenta dentro de un texto: se elige el lugar tocando una pantalla en pequeño */
+.lugar-cuenta { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 6px; border: 1px solid var(--borde); border-radius: 9px; background: var(--fondo); }
+.lugar-cuenta button { grid-column: span 2; min-height: 34px; padding: 0 9px; border-radius: 6px; font-size: 13px; text-align: center; color: var(--suave); background: var(--alto); }
+.lugar-cuenta [data-lugar='medio'], .lugar-cuenta [data-lugar='debajo'] { grid-column: 1 / -1; }
+.lugar-cuenta [data-lugar$='izquierda'] { text-align: left; }
+.lugar-cuenta [data-lugar$='derecha'] { text-align: right; }
+.lugar-cuenta [aria-pressed='true'] { background: var(--oro-fondo); color: var(--oro); font-weight: 600; }
+
 /* Opciones */
 .opciones { margin: auto; width: min(760px, 92vw); max-height: 88vh; border: 1px solid var(--borde); border-radius: 14px; background: var(--panel); color: var(--texto); }
 .opciones[open] { display: flex; flex-direction: column; }

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import Icono from '../Iconos.jsx'
 import { COLORES, cssFondo } from '../aspecto.js'
 import BotonSeguro from './BotonSeguro.jsx'
-import { useArrastre } from './arrastre.js'
+import { useArrastre } from '../arrastre.js'
 import { datos, subirFoto } from './conexion.js'
 
 // Los mismos fondos de la PC, y fotos nuevas desde el celular. `poner` recibe { fondo } u { oscuro }

@@ -185,6 +185,7 @@ compartir('marcas:borrarHistorial', (_, tipo) => { sql('DELETE FROM historial WH
 // ===================== FONDOS DE LA BIBLIA =====================
 const ES_IMAGEN = /\.(jpe?g|png|webp)$/i
 const ANCHO_MAX = 1920
+const ANCHO_ANUNCIO = 3840 // las de anuncios se pueden acercar
 
 const listarFondos = async () =>
   (await fs.promises.readdir(DIR_FONDOS).catch(() => [])).filter(f => ES_IMAGEN.test(f) && !f.startsWith('anuncio_')).sort()
@@ -195,12 +196,12 @@ compartir('fondo:listar', listarFondos)
 ipcMain.handle('fondo:usar', (_, fondo) => guardarConfig('fondo_proyector', fondo, 'Fondo de los versículos'))
 
 // Copia la imagen a fondos/, reducida si es enorme
-async function guardarFondo(origen, base) {
+async function guardarFondo(origen, base, maximo = ANCHO_MAX) {
   await fs.promises.mkdir(DIR_FONDOS, { recursive: true })
   const img = nativeImage.createFromPath(origen) // vacía si es webp: se copia tal cual
   if (img.isEmpty() && !/\.webp$/i.test(origen)) throw new Error('Imagen dañada')
-  if (!img.isEmpty() && img.getSize().width > ANCHO_MAX) {
-    const datos = img.resize({ width: ANCHO_MAX, quality: 'good' }).toJPEG(86)
+  if (!img.isEmpty() && img.getSize().width > maximo) {
+    const datos = img.resize({ width: maximo, quality: 'good' }).toJPEG(86)
     await fs.promises.writeFile(path.join(DIR_FONDOS, `${base}.jpg`), datos)
     return `${base}.jpg`
   }
@@ -220,7 +221,7 @@ ipcMain.handle('fondo:agregar', async (_, anuncio = false) => {
   const malas = []
   for (const [i, origen] of (r.canceled ? [] : r.filePaths).entries()) {
     try {
-      nuevas.push(await guardarFondo(origen, `${anuncio ? 'anuncio' : 'general'}_${Date.now()}_${i}`))
+      nuevas.push(await guardarFondo(origen, `${anuncio ? 'anuncio' : 'general'}_${Date.now()}_${i}`, anuncio ? ANCHO_ANUNCIO : ANCHO_MAX))
     } catch {
       malas.push(path.basename(origen))
     }
@@ -478,7 +479,8 @@ function iniciarControl() {
     guardarImagen: async (datos, esFondo) => {
       const img = nativeImage.createFromBuffer(datos)
       if (img.isEmpty()) return null
-      const chica = img.getSize().width > ANCHO_MAX ? img.resize({ width: ANCHO_MAX, quality: 'good' }) : img
+      const maximo = esFondo ? ANCHO_MAX : ANCHO_ANUNCIO
+      const chica = img.getSize().width > maximo ? img.resize({ width: maximo, quality: 'good' }) : img
       const nombre = `${esFondo ? 'general' : 'anuncio'}_${Date.now()}_0.jpg`
       await fs.promises.mkdir(DIR_FONDOS, { recursive: true })
       await fs.promises.writeFile(path.join(DIR_FONDOS, nombre), chica.toJPEG(86))
