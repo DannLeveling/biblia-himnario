@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import Icono from '../Iconos.jsx'
-import { COLORES, cssFondo } from '../aspecto.js'
+import { COLORES, PAISAJES, cssFondo } from '../aspecto.js'
 import BotonSeguro from './BotonSeguro.jsx'
 import { useArrastre } from '../arrastre.js'
 import { datos, subirFoto } from './conexion.js'
@@ -34,8 +34,8 @@ export default function Fondos({ fondo, oscuro, poner }) {
   return (
     <>
       <div className="fondos">
-        {[...imagenes.map(i => [i, 'Imagen']), ...COLORES].map(([id, nombre]) => (
-          <button key={id} aria-label={nombre} aria-pressed={fondo === id} style={cssFondo(id, 0)} onClick={() => poner({ fondo: id })} />
+        {[...imagenes.map(i => [i, 'Imagen']), ...PAISAJES, ...COLORES].map(([id, nombre]) => (
+          <button key={id} aria-label={nombre} aria-pressed={fondo === id} style={cssFondo(id, 0, true)} onClick={() => poner({ fondo: id })} />
         ))}
       </div>
       <div className="botones">

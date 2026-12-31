@@ -14,7 +14,8 @@ const rutas = {
   audio: path.join(DATOS, 'audio', 'himnos'),
   laminas: path.join(DATOS, 'laminas'),
   fondos: path.join(DATOS, 'fondos'),
-  videos: path.join(DATOS, 'videos')
+  videos: path.join(DATOS, 'videos'),
+  musica: path.join(DATOS, 'musica')
 }
 
 const RELATIVA_BASE = path.join('database', 'iglesia.db')

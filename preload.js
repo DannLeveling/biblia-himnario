@@ -86,6 +86,12 @@ contextBridge.exposeInMainWorld('videos', {
   alContar: escuchar('proyector:video-estado')
 })
 
+contextBridge.exposeInMainWorld('musica', {
+  listar: llamar('musica:listar'),
+  agregar: llamar('musica:agregar'),
+  quitar: llamar('musica:quitar')
+})
+
 contextBridge.exposeInMainWorld('app', {
   version: llamar('app:version'),
   actualizar: llamar('app:actualizar'),

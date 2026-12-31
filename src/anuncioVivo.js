@@ -13,15 +13,15 @@ export function cambiarAnuncio(d, parte) {
   const cuenta = conCuenta(nuevo)
   const reinicia = ['por', 'minutos', 'hora', 'conCuenta'].some(k => k in parte)
   const f = !cuenta ? null : reinicia || !escena.fin ? finDe(nuevo) : escena.fin
-  // El volumen no cambia lo que se ve
-  if (Object.keys(parte).some(k => k !== 'nivel')) mostrar({ ...escenaAnuncio(nuevo, f), clave: d.clave })
-  if (cuenta || conCuenta(d)) cuenta && nuevo.musica && f > Date.now() ? ponerMusica(curva(nivelDe(nuevo)), f) : quitarMusica()
+  // La música no cambia lo que se ve
+  if (Object.keys(parte).some(k => k !== 'nivel' && k !== 'pista')) mostrar({ ...escenaAnuncio(nuevo, f), clave: d.clave })
+  if (cuenta || conCuenta(d)) cuenta && nuevo.musica && f > Date.now() ? ponerMusica(curva(nivelDe(nuevo)), f, nuevo.pista) : quitarMusica()
   return nuevo
 }
 
 export function proyectarAnuncio(d) {
   const f = conCuenta(d) ? finDe(d) : null
   mostrar({ ...escenaAnuncio(d, f), clave: d.clave })
-  if (f && d.musica && f > Date.now()) ponerMusica(curva(nivelDe(d)), f)
+  if (f && d.musica && f > Date.now()) ponerMusica(curva(nivelDe(d)), f, d.pista)
   if (!leerPantalla().abierto) abrirProyector()
 }

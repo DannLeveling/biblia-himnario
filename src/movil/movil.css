@@ -211,3 +211,6 @@ textarea { padding: 10px 12px; resize: none; }
   .audio .volumen { flex-basis: 90px; min-width: 76px; }
   .fila-modos .fichas svg { display: none; }
 }
+.musica-lista { max-height: none; }
+.musica-usar { min-height: 50px; }
+.musica-quitar { min-width: 46px; height: 46px; }

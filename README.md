@@ -43,6 +43,7 @@ La sección Videos (`videos.js`, `src/Videos.jsx`, `src/VideoProyectado.jsx`) pr
 - Buscar y abrir listas (`explorar` en `videos.js`) lee las páginas públicas de YouTube; si YouTube las cambia, hay que ajustar `leerResultados` y `abrirLista`.
 - La vista en vivo copia la ventana del proyector: `src/EnVivo.jsx` en la PC (30 cuadros por segundo) y `src/movil/Directo.jsx` en el celular. Por el mismo wifi es video directo (WebRTC, `src/captura.js`), con fotos seguidas de `/vista` como respaldo; por internet, una sola foto para no gastar el límite del puente.
 - El celular sube videos por partes a `/video`; lo que quede a medias se borra al día siguiente.
+- `public/paisajes/`: fondos que vienen con la app, de uso libre (ver `CREDITOS.txt`).
 - YouTube no se descarga: se usa su reproductor oficial; `LIMPIEZA` (en `videos.js`) le quita botones y anuncios en el proyector.
 
 ## Versiones de la Biblia
@@ -52,6 +53,7 @@ La app trae la Reina-Valera 1909 (dominio público). En Opciones se pueden agreg
 - `audio/himnos/{cantado,instrumental,acapella}/NNN.mp3`: audios por número de himno
 - `laminas/NNN_MM.webp`: diapositivas de cada himno, sacadas del PowerPoint
 - `database/iglesia.db`: Biblia, letras (para buscar) y tiempos de cada lámina (tabla `laminas`)
+- `musica/`: audios propios para la cuenta regresiva
 - `fondos/`: imágenes de fondo de la Biblia
 - `videos/`: videos descargados o agregados
 

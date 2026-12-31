@@ -53,6 +53,7 @@
       "copia.js",
       "remoto.js",
       "internet.js",
+      "musica.js",
       "videos.js",
       "dist/**",
       "package.json",

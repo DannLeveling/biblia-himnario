@@ -5,7 +5,8 @@ export const esAnuncio = (tipo) => ['texto', 'imagen', 'cuenta'].includes(tipo)
 
 export const itemTexto = (texto = '') => ({ tipo: 'texto', titulo: texto, texto: '', fondo: 'color:azul', oscuro: 50 })
 export const itemImagen = (imagen, n) => ({ tipo: 'imagen', titulo: `Imagen ${n}`, imagen })
-const RELOJ = { por: 'minutos', minutos: 5, hora: '09:00', musica: false, nivel: 0.64 }
+// `pista`: con qué suena. null son himnos al azar; si no, { archivo, titulo } o { yt, titulo }
+const RELOJ = { por: 'minutos', minutos: 5, hora: '09:00', musica: false, nivel: 0.64, pista: null }
 // Dónde puede ir la cuenta regresiva de un texto
 export const LUGARES = [
   ['arriba-izquierda', 'Arriba a la izquierda'], ['arriba', 'Arriba al centro'], ['arriba-derecha', 'Arriba a la derecha'],

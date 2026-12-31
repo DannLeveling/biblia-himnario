@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import Icono from './Iconos.jsx'
-import { COLORES, cssFondo } from './aspecto.js'
+import { COLORES, PAISAJES, cssFondo } from './aspecto.js'
 
-// Galería de fondos: imágenes propias y colores
+// Galería de fondos: imágenes propias, paisajes y colores
 export default function Fondos({ fondo, oscuro, usar, oscurecer }) {
   const [imagenes, setImagenes] = useState([])
   useEffect(() => {
@@ -23,7 +23,7 @@ export default function Fondos({ fondo, oscuro, usar, oscurecer }) {
   const muestra = (id, nombre) => (
     <button
       className="muestra" aria-pressed={fondo === id} aria-label={nombre} title={nombre}
-      style={cssFondo(id, 0)} onClick={() => usar(id)}
+      style={cssFondo(id, 0, true)} onClick={() => usar(id)}
     />
   )
 
@@ -45,7 +45,7 @@ export default function Fondos({ fondo, oscuro, usar, oscurecer }) {
             <button className="quitar" aria-label="Quitar esta imagen" title="Quitar (va a la Papelera)" onClick={() => quitar(i)}><Icono n="cerrar" t={12} /></button>
           </div>
         ))}
-        {COLORES.map(([id, nombre]) => <div key={id}>{muestra(id, nombre)}</div>)}
+        {[...PAISAJES, ...COLORES].map(([id, nombre]) => <div key={id}>{muestra(id, nombre)}</div>)}
         <div><button className="muestra agregar" onClick={agregar} title="Agregar imágenes" aria-label="Agregar imágenes"><Icono n="mas" /></button></div>
       </div>
     </>

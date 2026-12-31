@@ -29,6 +29,7 @@ laminas
 database
 fondos
 /videos
+/musica
 instalador
 *.db
 *.db-*

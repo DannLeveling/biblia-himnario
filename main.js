@@ -9,6 +9,7 @@ const biblias = require('./biblias')
 const copia = require('./copia')
 const remoto = require('./remoto')
 const internet = require('./internet')
+const musica = require('./musica')
 const videos = require('./videos')
 
 const DEV_URL = process.env.APP_DEV_URL // solo lo define "npm run dev"
@@ -236,6 +237,17 @@ compartir('fondo:quitar', async (_, archivo) => {
   return shell.trashItem(path.join(DIR_FONDOS, archivo)).then(() => { avisar('fondo:cambio'); return true }, () => false)
 })
 
+// ===================== MÚSICA DE LA CUENTA REGRESIVA =====================
+const propia = musica.crear({ dir: rutas.musica, tirar: (ruta) => shell.trashItem(ruta) })
+compartir('musica:listar', () => propia.listar())
+compartir('musica:quitar', (_, archivo) => propia.quitar(archivo))
+ipcMain.handle('musica:agregar', async () => {
+  const r = await dialog.showOpenDialog(ventana, {
+    title: 'Elegir la música de la cuenta regresiva', properties: ['openFile'], filters: [{ name: 'Audio', extensions: musica.EXTENSIONES }]
+  })
+  return r.canceled ? null : propia.agregar(r.filePaths[0])
+})
+
 // ===================== LISTAS DEL CULTO =====================
 ipcMain.handle('culto:listar', () =>
   sql('SELECT id, nombre, items FROM lista_presentacion ORDER BY id DESC').all()
@@ -296,6 +308,11 @@ ipcMain.handle('copia:aplicar', async (_, preferirArchivo) => {
 // ===================== VENTANAS =====================
 const cargar = (win, hash) =>
   DEV_URL ? win.loadURL(`${DEV_URL}/#${hash}`) : win.loadFile(path.join(__dirname, 'dist', 'index.html'), { hash })
+
+// El video se pide recién cuando el reproductor de YouTube ya está limpio
+const limpiarReproductor = (w) => w.webContents.on('frame-created', (_e, { frame }) => {
+  frame?.on('dom-ready', () => { if (videos.esReproductor(frame.url)) frame.executeJavaScript(videos.LIMPIEZA).catch(() => {}) })
+})
 
 const preferencias = {
   preload: path.join(__dirname, 'preload.js'),
@@ -358,10 +375,7 @@ function abrirProyector() {
     title: 'Proyector',
     webPreferences: { ...preferencias, autoplayPolicy: 'no-user-gesture-required' } // los videos empiezan solos
   })
-  // El video se pide recién cuando el reproductor ya está limpio
-  proyector.webContents.on('frame-created', (_e, { frame }) => {
-    frame?.on('dom-ready', () => { if (videos.esReproductor(frame.url)) frame.executeJavaScript(videos.LIMPIEZA).catch(() => {}) })
-  })
+  limpiarReproductor(proyector)
   proyector.once('ready-to-show', () => {
     if (!proyector) return
     proyector.setFullScreen(true)
@@ -450,13 +464,13 @@ ipcMain.handle('videos:buscar', (_, texto = '') => {
   cederInternet()
   buscador.on('closed', () => { buscador = null; cederInternet() })
   const elegir = (destino) => {
-    const lista = videos.leerLista(destino)
-    const id = videos.leerId(destino)
-    if ((!id && !lista) || !buscador) return false
-    avisar('videos:elegido', lista ?? { id })
+    const elegido = videos.leerEleccion(destino)
+    if (!elegido || !buscador) return false
+    avisar('videos:elegido', elegido)
     buscador.destroy()
     return true
   }
+  webContents.on('dom-ready', () => webContents.executeJavaScript(videos.CLICS).catch(() => {}))
   webContents.on('will-navigate', (e) => {
     if (elegir(e.url) || !/^https:\/\/([\w-]+\.)*(youtube|google)\.[a-z.]+\//.test(e.url)) e.preventDefault()
   })
@@ -533,6 +547,7 @@ function crearVentana() {
     webPreferences: preferencias
   })
   ventana.once('ready-to-show', () => ventana.show())
+  limpiarReproductor(ventana) // la música de la cuenta puede venir de YouTube
   ventana.on('closed', () => {
     ventana = null
     proyector?.close()
@@ -544,20 +559,21 @@ function crearVentana() {
   cargar(ventana, '')
 }
 
-// ===================== ARCHIVOS (media://audio/, lamina/, fondo/ y video/) =====================
+// ===================== ARCHIVOS (media://audio/, lamina/, fondo/, video/ y musica/) =====================
 protocol.registerSchemesAsPrivileged([
   { scheme: 'media', privileges: { secure: true, standard: true, stream: true, supportFetchAPI: true } }
 ])
 
 const TIPOS = {
-  '.mp3': 'audio/mpeg', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp',
+  '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.flac': 'audio/flac',
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp',
   '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/mp4', '.webm': 'video/webm'
 }
 
 // Entrega el archivo por partes (Range): saltar de estrofa no obliga a leerlo entero
 async function servirArchivo(req) {
   const url = new URL(req.url)
-  const raiz = { audio: rutas.audio, lamina: rutas.laminas, fondo: rutas.fondos, video: rutas.videos }[url.hostname]
+  const raiz = { audio: rutas.audio, lamina: rutas.laminas, fondo: rutas.fondos, video: rutas.videos, musica: rutas.musica }[url.hostname]
   if (!raiz) return new Response(null, { status: 404 })
   const archivo = path.join(raiz, decodeURIComponent(url.pathname))
   if (!archivo.startsWith(raiz + path.sep)) return new Response(null, { status: 403 })
@@ -600,7 +616,7 @@ if (!app.requestSingleInstanceLock()) {
     biblia = biblias.crear(db)
     copias = copia.crear(db, rutas)
     video = videos.crear({
-      dir: rutas.videos, avisar: (e) => avisar('videos:estado', e),
+      dir: rutas.videos, guardarMusica: propia.guardar, avisar: (e) => avisar('videos:estado', e),
       leer: () => leerConfig('videos'), guardar: (v) => { if (db.open) guardarConfig('videos', v, 'Videos guardados y descargados') }
     })
     video.iniciar()

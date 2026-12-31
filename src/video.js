@@ -41,6 +41,7 @@ export function fuenteDe(item, lista = estado.lista) {
   const yt = item.yt ?? lista.semana.find(s => s.serie === item.serie && s.fecha === item.fecha)?.yt
   return yt ? { yt } : null
 }
+export const paginaDe = (yt, volumen) => `http://127.0.0.1:${estado.lista.puerto}/?v=${yt}&volumen=${volumen}`
 export const miniatura = (yt) => `https://i.ytimg.com/vi/${yt}/hqdefault.jpg`
 
 // Al celular se le avisa solo de los cambios: entre uno y otro calcula la posición solo
@@ -65,7 +66,7 @@ export function proyectarVideo(item) {
   mostrar({
     tipo: 'video', vez, titulo: item.titulo, resumen: item.titulo, volumen, repetir: Boolean(item.repetir),
     ...(f.yt
-      ? { youtube: f.yt, imagen: miniatura(f.yt), pagina: `http://127.0.0.1:${estado.lista.puerto}/?v=${f.yt}&volumen=${volumen}` }
+      ? { youtube: f.yt, imagen: miniatura(f.yt), pagina: paginaDe(f.yt, volumen) }
       : { archivo: `media://video/${encodeURIComponent(f.archivo)}` })
   })
   abrirProyector()

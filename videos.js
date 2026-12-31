@@ -3,6 +3,7 @@
 const { net } = require('electron')
 const http = require('http')
 const path = require('path')
+const { esAudio } = require('./musica')
 const fs = require('fs')
 
 const SERIES = {
@@ -33,7 +34,7 @@ const ENTIDADES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
 const limpiar = (t) => t.replace(/&(?:#(\d+)|(\w+));/g, (todo, n, e) => (n ? String.fromCodePoint(n) : ENTIDADES[e] ?? todo)).trim()
 
 // Sin emojis, almohadillas ni barras sueltas
-const ordenar = (t) => t.replace(/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u200D|\uFE0F|#/gu, '').replace(/\s+/g, ' ').replace(/^[\s|]+|[\s|]+$/g, '') || t
+const ordenar = (t) => t.replace(/\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|\u200D|\uFE0F|#/gu, '').replace(/\s+/g, ' ').replace(/^[\s|]+|[\s|]+$/g, '') || t
 
 // Acepta el enlace en cualquiera de sus formas, o solo el código
 function leerId(texto) {
@@ -48,6 +49,31 @@ function leerLista(texto) {
   const lista = /^https?:\/\/([\w-]+\.)*youtu(\.be|be\.com)\//.test(t) && /[?&]list=([\w-]{2,80})/.exec(t)?.[1]
   return lista ? { lista, v: leerId(t) } : null
 }
+
+// Lo que se tocó en la ventana de YouTube. Casi todos los videos traen ahora una mezcla automática en su enlace
+// (list=RD…): eso sigue siendo un video. Solo es lista si se abre una lista de verdad
+function leerEleccion(url) {
+  const id = leerId(url)
+  const lista = leerLista(url)
+  if (lista && /\/playlist\?/.test(url)) return { lista: lista.lista, v: /[?&]v=([\w-]{11})(?![\w-])/.exec(url)?.[1] ?? null }
+  if (lista && id && !lista.lista.startsWith('RD') && !/[?&]index=/.test(url)) return lista
+  return id ? { id } : null
+}
+// En la ventana de YouTube la tarjeta dice qué es: la de una lista o mezcla muestra varias imágenes apiladas
+const CLICS = `addEventListener('click', e => {
+  const a = e.target.closest?.('a[href]')
+  const u = a && new URL(a.href)
+  if (!u || u.pathname !== '/watch') return
+  const v = u.searchParams.get('v'), l = u.searchParams.get('list')
+  const es = 'yt-lockup-view-model, ytd-video-renderer, ytd-rich-item-renderer, ytd-radio-renderer, ytd-playlist-renderer, ytd-compact-radio-renderer, ytd-compact-playlist-renderer'
+  // Al pasar el mouse, una vista previa tapa la tarjeta: se busca debajo
+  const tarjeta = a.closest(es) ?? document.elementsFromPoint(e.clientX, e.clientY).map(x => x.closest(es)).find(Boolean)
+  const esLista = l && tarjeta && (/RADIO|PLAYLIST/.test(tarjeta.tagName) || tarjeta.querySelector('yt-collection-thumbnail-view-model, yt-collections-stack'))
+  if (!v && !esLista) return
+  e.preventDefault()
+  e.stopImmediatePropagation()
+  location.href = esLista ? '/playlist?list=' + l + (v ? '&v=' + v : '') : '/watch?v=' + v
+}, true)`
 
 // Las páginas de YouTube traen sus datos en un JSON; de ahí salen los resultados y las listas
 const leerPagina = (html) => {
@@ -106,7 +132,7 @@ addEventListener('message',e=>{if(e.source!==parent||!y?.playVideo)return;const{
 if(hacer==='seguir')y.playVideo();if(hacer==='pausar')y.pauseVideo();if(hacer==='ir')y.seekTo(valor,true);if(hacer==='volumen')y.setVolume(valor*100)})
 </script><script src="https://www.youtube.com/iframe_api" onerror="decir({error:'red'})"></script>`
 
-function crear({ dir, leer, guardar, avisar }) {
+function crear({ dir, leer, guardar, avisar, guardarMusica }) {
   const datos = { guardados: [], archivos: [], canales: {}, enlaces: {}, auto: true, ...JSON.parse(leer() ?? '{}') }
   const bajando = {} // fecha: { fase, porciento, error }
   let sinRed = false
@@ -326,13 +352,15 @@ function crear({ dir, leer, guardar, avisar }) {
     }
   }
 
-  // Un video que manda el celular, por partes: si una no llega, se repite solo esa
+  // Un video, o un audio para la cuenta regresiva, que manda el celular por partes: si una no llega, se repite solo esa
   const terminadas = new Map()
   async function recibir({ id, desde, total, nombre, caduca, serie }, trozo) {
     if (!/^[a-z0-9]{6,24}$/.test(id) || !(desde >= 0) || !(total > 0)) return { error: 'No se pudo recibir ese video.' }
     if (terminadas.has(id)) return { listo: terminadas.get(id) }
     const ext = path.extname(nombre).toLowerCase()
-    if (!EXTENSIONES.includes(ext.slice(1))) return { error: 'Ese tipo de video no se puede usar. Tiene que ser MP4, MOV o WEBM.' }
+    const esMusica = serie === 'musica'
+    if (esMusica && !esAudio(nombre)) return { error: 'Ese archivo no es de audio. Tiene que ser MP3, M4A, WAV u OGG.' }
+    if (!esMusica && !EXTENSIONES.includes(ext.slice(1))) return { error: 'Ese tipo de video no se puede usar. Tiene que ser MP4, MOV o WEBM.' }
     if (total > SUBIDA_MAX) return { error: 'Ese video es muy grande. El máximo es 4 GB.' }
     const parte = path.join(dir, `subida_${id}.parte`)
     await fs.promises.mkdir(dir, { recursive: true })
@@ -342,11 +370,16 @@ function crear({ dir, leer, guardar, avisar }) {
       const disco = await fs.promises.statfs(dir)
       if (disco.bavail * disco.bsize < total + 500e6) return { error: 'No hay espacio en el disco de la computadora.' }
       const tipo = trozo.toString('latin1', 4, 8)
-      if (ext === '.webm' ? trozo.readUInt32BE(0) !== 0x1A45DFA3 : !['ftyp', 'moov', 'mdat', 'wide', 'free', 'skip'].includes(tipo)) return { error: 'Ese archivo no es un video.' }
+      if (!esMusica && (ext === '.webm' ? trozo.readUInt32BE(0) !== 0x1A45DFA3 : !['ftyp', 'moov', 'mdat', 'wide', 'free', 'skip'].includes(tipo))) return { error: 'Ese archivo no es un video.' }
     }
     const f = await fs.promises.open(parte, desde ? 'r+' : 'w')
     try { await f.write(trozo, 0, trozo.length, desde) } finally { await f.close() }
     if (desde + trozo.length < total) return { recibido: desde + trozo.length }
+    if (esMusica) {
+      const listo = await guardarMusica(nombre, destino => fs.promises.rename(parte, destino))
+      terminadas.set(id, listo)
+      return { listo }
+    }
     const archivo = `archivo_${Date.now()}${ext}`
     await fs.promises.rename(parte, path.join(dir, archivo))
     const nuevo = { archivo, titulo: path.basename(nombre, path.extname(nombre)).slice(0, 120) || 'Video del celular', fecha: caduca || serie ? sabadoDesde(new Date()) : null, serie: serie === 'infantil' ? serie : null }
@@ -418,4 +451,4 @@ function crear({ dir, leer, guardar, avisar }) {
   }
 }
 
-module.exports = { LIMPIEZA, esReproductor, crear, leerFecha, leerId, leerLista, ordenar, sabadoDesde, EXTENSIONES }
+module.exports = { CLICS, LIMPIEZA, leerEleccion, esReproductor, crear, leerFecha, leerId, leerLista, ordenar, sabadoDesde, EXTENSIONES }

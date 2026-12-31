@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import ElegirMusica from '../ElegirMusica.jsx'
 import Encuadre from '../Encuadre.jsx'
 import Icono from '../Iconos.jsx'
 import LugarCuenta from '../LugarCuenta.jsx'
@@ -9,13 +10,17 @@ import BotonSeguro from './BotonSeguro.jsx'
 import Fondos from './Fondos.jsx'
 import VolumenMovil from './Volumen.jsx'
 import { useArrastre } from '../arrastre.js'
-import { pedir, subirFoto } from './conexion.js'
+import { datos, pedir, subirFoto } from './conexion.js'
+import SubirMusica from './SubirMusica.jsx'
 
+const MUSICA = {
+  listar: () => datos('musica:listar'), quitar: (a) => datos('musica:quitar', a), explorar: (q) => datos('videos:explorar', q), consultar: (t) => datos('videos:consultar', t)
+}
 const MINUTOS = [1, 3, 5, 10, 15, 20, 30]
 const TITULOS = { texto: 'Texto', cuenta: 'Cuenta regresiva', imagen: 'Imagen' }
 
 // Los que ya están en la lista se cambian al momento, también en el proyector. Los nuevos se guardan al final
-function Editor({ inicial, cerrar, avisar }) {
+function Editor({ inicial, guardados, cerrar, avisar }) {
   const [d, setD] = useState(inicial)
   const { clave } = inicial
   const [, mandar] = useArrastre(parte => pedir('anuncio-editar', { clave, parte }, false))
@@ -63,7 +68,8 @@ function Editor({ inicial, cerrar, avisar }) {
               {d.por === 'minutos' && <input type="number" inputMode="numeric" min="1" max="180" aria-label="Minutos" value={d.minutos} onFocus={e => e.target.select()} onChange={e => cambiar({ minutos: Math.min(180, Math.max(1, Number(e.target.value) || 1)) })} />}
             </div>
             {d.por === 'minutos' && <div className="cuadros minutos">{MINUTOS.map(m => <button key={m} aria-pressed={d.minutos === m} onClick={() => cambiar({ minutos: m })}>{m}</button>)}</div>}
-            <label className="opcion"><input type="checkbox" checked={d.musica} onChange={e => cambiar({ musica: e.target.checked })} />Con música suave de himnos</label>
+            <label className="opcion"><input type="checkbox" checked={d.musica} onChange={e => cambiar({ musica: e.target.checked })} />Con música de fondo</label>
+            {d.musica && <ElegirMusica pista={d.pista} guardados={guardados} poner={pista => cambiar({ pista })} api={MUSICA}>{alAgregar => <SubirMusica alAgregar={alAgregar} />}</ElegirMusica>}
             {d.musica && <div className="audio suelto"><VolumenMovil nivel={nivelDe(d)} nombre="Volumen de la música" mandar={async nivel => cambiar({ nivel })} /></div>}
           </>
         )}
@@ -80,7 +86,7 @@ export default function Anuncios({ pc, editar, alEditar }) {
   const abierto = anuncios.find(i => i.clave === editar) ?? nuevo
 
   if (abierto) {
-    return <Editor key={abierto.clave ?? 'nuevo'} inicial={abierto} avisar={setAviso} cerrar={() => { setNuevo(null); alEditar(null) }} />
+    return <Editor key={abierto.clave ?? 'nuevo'} inicial={abierto} guardados={pc.videos.guardados} avisar={setAviso} cerrar={() => { setNuevo(null); alEditar(null) }} />
   }
   const foto = async (e) => {
     const archivo = e.target.files[0]

@@ -131,7 +131,7 @@ function crear({ clave: inicial, dirApp, rutas, consultas, alOrdenar, guardarIma
       // El programa en sí no es secreto; los datos y las imágenes sí piden la clave
       if (ruta === '/') return enviarArchivo(res, dirApp, 'movil.html', 'no-store')
       if (ruta === '/app.webmanifest') return responder(res, 200, MANIFIESTO, 'application/manifest+json')
-      if (ruta === '/icono.png' || ruta.startsWith('/assets/')) return enviarArchivo(res, dirApp, ruta.slice(1), 'max-age=86400')
+      if (ruta === '/icono.png' || ruta.startsWith('/assets/') || ruta.startsWith('/paisajes/')) return enviarArchivo(res, dirApp, ruta.slice(1), 'max-age=86400')
       if (!esClave(galleta(req))) return responder(res, 403)
       if (ruta === '/estado') return escuchar(req, res, searchParams)
       if (ruta === '/vista') {

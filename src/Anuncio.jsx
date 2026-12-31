@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import Icono from './Iconos.jsx'
 import Cartel from './Cartel.jsx'
+import ElegirMusica from './ElegirMusica.jsx'
 import Encuadre from './Encuadre.jsx'
 import Fondos from './Fondos.jsx'
 import LugarCuenta from './LugarCuenta.jsx'
@@ -11,7 +12,9 @@ import { useArrastre } from './arrastre.js'
 import { abrirItem, listaActual, siguienteItem, tomarOrden } from './culto.js'
 import { usePantalla } from './pantalla.js'
 import { urlFondo } from './util.js'
+import { useVideo } from './video.js'
 
+const MUSICA = { ...window.musica, explorar: window.videos.explorar, consultar: window.videos.consultar }
 const NOMBRES = { texto: 'Anuncio', imagen: 'Imagen', cuenta: 'Cuenta regresiva' }
 
 // Editor de lo que no es himno ni pasaje: textos, imágenes y cuenta regresiva
@@ -19,6 +22,7 @@ export default function Anuncio({ orden, enCulto, manejadorRef, editorRef }) {
   // En la lista está lo último que se escribió; la orden guarda cómo era al abrirlo
   const [d, setD] = useState(() => listaActual()?.items.find(i => i.clave === orden.item.clave) ?? orden.item)
   const pantalla = usePantalla()
+  const { lista } = useVideo()
   const vivo = pantalla.escena?.clave === d.clave
   const fin = vivo ? pantalla.escena.fin : null // cuándo termina la cuenta que se empezó
   const escena = { ...escenaAnuncio(d, fin), clave: d.clave }
@@ -119,10 +123,15 @@ export default function Anuncio({ orden, enCulto, manejadorRef, editorRef }) {
                 )}
             <label className="visor-opcion">
               <input type="checkbox" checked={d.musica} onChange={e => { cambiar({ musica: e.target.checked }); e.target.blur() }} />
-              <span>Música suave<small>Himnos instrumentales. Se apaga poco a poco al terminar.</small></span>
+              <span>Música de fondo<small>Se apaga poco a poco al terminar la cuenta.</small></span>
             </label>
             {d.musica && (
-              <Volumen nivel={nivelDe(d)} cambiar={nivel => cambiar({ nivel })} nombre="Volumen de la música" />
+              <>
+                <ElegirMusica pista={d.pista} guardados={lista.guardados} poner={pista => cambiar({ pista })} api={MUSICA}>
+                  {alAgregar => <button className="btn" onClick={() => window.musica.agregar().then(alAgregar)}><Icono n="abrir" t={16} />Elegir de la computadora</button>}
+                </ElegirMusica>
+                <Volumen nivel={nivelDe(d)} cambiar={nivel => cambiar({ nivel })} nombre="Volumen de la música" />
+              </>
             )}
           </>
         )}
